@@ -1,24 +1,14 @@
 """
-Run inference on evaluation data with configurable decoding parameters.
+Run inference on evaluation data.
 """
 
 import argparse
-import torch
 import pandas as pd
 import onnxruntime as ort
 import numpy as np
 from datasets import load_dataset, Audio
 from transformers import AutoProcessor
 from pyctcdecode import build_ctcdecoder
-
-
-def get_decoder(processor, kenlm_path, alpha=0.6, beta=1.0):
-    return build_ctcdecoder(
-        processor.tokenizer.get_vocab(),
-        kenlm_model_path=kenlm_path,
-        alpha=alpha,
-        beta=beta,
-    )
 
 
 def run_inference(args):
@@ -29,7 +19,7 @@ def run_inference(args):
         providers=["CPUExecutionProvider"],
     )
 
-    decoder = get_decoder(processor, args.kenlm_path, args.alpha, args.beta)
+    decoder = build_ctcdecoder(processor.tokenizer.get_vocab())
 
     eval_dataset = load_dataset(
         "DigitalUmuganda/anv_test_data_nt", split="test"
@@ -61,10 +51,6 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-dir", default="./mms-kikuyu")
     parser.add_argument("--onnx-path", default="mms_kikuyu_int8.onnx")
-    parser.add_argument("--kenlm-path", default="lm/kikuyu_3gram.arpa")
-    parser.add_argument("--alpha", type=float, default=0.6)
-    parser.add_argument("--beta", type=float, default=1.0)
-    parser.add_argument("--beam-width", type=int, default=5)
     parser.add_argument("--output", default="predictions.csv")
     args = parser.parse_args()
 
