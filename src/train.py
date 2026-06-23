@@ -1,6 +1,6 @@
 """
-LoRA fine-tuning of MMS-300M for Kikuyu ASR.
-Uses standard LoRA (no bitsandbytes) — model is only 300M params, fits T4 VRAM.
+LoRA/QLoRA fine-tuning of MMS-300M for Kikuyu ASR.
+Auto-detects bitsandbytes: uses QLoRA if available, standard LoRA otherwise.
 """
 
 import torch
@@ -15,13 +15,35 @@ from datasets import load_dataset, Audio
 
 from preprocess import normalize_text, prepare_dataset
 
+HAS_BNB = False
+try:
+    from bitsandbytes import BitsAndBytesConfig
+    from peft import prepare_model_for_kbit_training
+    HAS_BNB = True
+except ImportError:
+    pass
+
 
 def load_model():
-    model = AutoModelForCTC.from_pretrained(
-        "facebook/mms-300m-1024",
-        torch_dtype=torch.float16,
-        ignore_mismatched_sizes=True,
-    )
+    if HAS_BNB:
+        bnb_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+        )
+        model = AutoModelForCTC.from_pretrained(
+            "facebook/mms-300m-1024",
+            quantization_config=bnb_config,
+            ignore_mismatched_sizes=True,
+        )
+        model = prepare_model_for_kbit_training(model)
+        print("Loaded in 4-bit (QLoRA)")
+    else:
+        model = AutoModelForCTC.from_pretrained(
+            "facebook/mms-300m-1024",
+            torch_dtype=torch.float16,
+            ignore_mismatched_sizes=True,
+        )
+        print("Loaded in FP16 (standard LoRA)")
 
     lora_config = LoraConfig(
         r=64,

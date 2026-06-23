@@ -1,6 +1,7 @@
 # Kikuyu ASR — Full Pipeline Guide
 
-Copy-paste each cell into a Kaggle notebook (T4 GPU). Run top to bottom.
+Copy-paste each cell into a notebook with a T4 GPU. Run top to bottom.
+**Works on Colab** (QLoRA with bitsandbytes) **and Kaggle** (falls back to standard LoRA).
 
 ---
 
@@ -9,6 +10,18 @@ Copy-paste each cell into a Kaggle notebook (T4 GPU). Run top to bottom.
 ```python
 !pip install -q transformers peft datasets torch torchaudio \
     audiomentations kenlm pyctcdecode onnx onnxruntime pandas accelerate
+
+# Colab: try bitsandbytes (optional — falls back gracefully on Kaggle)
+try:
+    import bitsandbytes
+    print("bitsandbytes available — QLoRA mode")
+except ImportError:
+    !pip install -q bitsandbytes --no-build-isolation
+    try:
+        import bitsandbytes
+        print("bitsandbytes available — QLoRA mode")
+    except ImportError:
+        print("bitsandbytes not available — will use standard LoRA")
 ```
 
 ## Cell 2 — Imports & Setup
@@ -26,6 +39,16 @@ from audiomentations import Compose, AddGaussianNoise, TimeStretch, ClippingDist
 from pyctcdecode import build_ctcdecoder
 import onnxruntime as ort
 from onnxruntime.quantization import quantize_dynamic, QuantType
+
+# Try bitsandbytes — if missing we use standard LoRA
+try:
+    from bitsandbytes import BitsAndBytesConfig
+    from peft import prepare_model_for_kbit_training
+    HAS_BNB = True
+    print("Mode: QLoRA (4-bit)")
+except ImportError:
+    HAS_BNB = False
+    print("Mode: Standard LoRA (FP16)")
 
 print(f"GPU: {torch.cuda.get_device_name(0)}")
 print(f"VRAM: {torch.cuda.get_device_properties(0).total_memory/1e9:.1f} GB")
@@ -77,18 +100,32 @@ print("Building 3-gram LM...")
 print("Done — kikuyu_3gram.arpa ready")
 ```
 
-## Cell 6 — Load MMS Model (FP16, no bitsandbytes)
-
-The model is 300M params and fits in 16 GB T4 VRAM without 4-bit quantization. We load in FP16 to save memory.
+## Cell 6 — Load Model (QLoRA on Colab, LoRA on Kaggle)
 
 ```python
-model = AutoModelForCTC.from_pretrained(
-    "facebook/mms-300m-1024",
-    torch_dtype=torch.float16,
-    ignore_mismatched_sizes=True,
-)
+if HAS_BNB:
+    # QLoRA path — 4-bit quantization (Colab)
+    bnb_config = BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_quant_type="nf4",
+    )
+    model = AutoModelForCTC.from_pretrained(
+        "facebook/mms-300m-1024",
+        quantization_config=bnb_config,
+        ignore_mismatched_sizes=True,
+    )
+    model = prepare_model_for_kbit_training(model)
+    print("Model loaded in 4-bit (QLoRA)")
+else:
+    # Standard LoRA path — FP16 (Kaggle)
+    model = AutoModelForCTC.from_pretrained(
+        "facebook/mms-300m-1024",
+        torch_dtype=torch.float16,
+        ignore_mismatched_sizes=True,
+    )
+    print("Model loaded in FP16 (standard LoRA)")
+
 processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
-print("Model loaded in FP16")
 ```
 
 ## Cell 7 — Attach LoRA
