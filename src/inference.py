@@ -1,14 +1,14 @@
 """
-Run inference on evaluation data.
+Run inference on evaluation data using processor.decode() — zero extra deps.
 """
 
 import argparse
+import torch
 import pandas as pd
 import onnxruntime as ort
 import numpy as np
 from datasets import load_dataset, Audio
 from transformers import AutoProcessor
-from pyctcdecode import build_ctcdecoder
 
 
 def run_inference(args):
@@ -18,8 +18,6 @@ def run_inference(args):
         args.onnx_path,
         providers=["CPUExecutionProvider"],
     )
-
-    decoder = build_ctcdecoder(processor.tokenizer.get_vocab())
 
     eval_dataset = load_dataset(
         "DigitalUmuganda/anv_test_data_nt", split="test"
@@ -39,7 +37,10 @@ def run_inference(args):
         }
         logits = sess.run(None, ort_inputs)[0]
 
-        text = decoder.decode(logits.squeeze())
+        # Greedy CTC decode via transformers built-in
+        predicted_ids = torch.argmax(torch.from_numpy(logits), dim=-1)
+        text = processor.decode(predicted_ids[0])
+
         predictions.append({"id": sample["id"], "text": text})
 
     df = pd.DataFrame(predictions)

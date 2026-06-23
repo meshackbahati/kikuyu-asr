@@ -3,7 +3,6 @@ peft>=0.7.0
 datasets>=2.16.0
 torch>=2.1.0
 torchaudio>=2.1.0
-pyctcdecode
 onnx
 onnxruntime
 pandas

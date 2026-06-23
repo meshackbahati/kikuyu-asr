@@ -7,7 +7,7 @@ Copy-paste each cell into a Kaggle notebook with a T4 GPU. Run top to bottom.
 ## Cell 1 — Install Dependencies
 
 ```python
-!pip install -q peft datasets pyctcdecode onnx onnxruntime accelerate
+!pip install -q peft datasets onnx onnxruntime accelerate
 ```
 
 ## Cell 2 — Setup
@@ -82,7 +82,7 @@ print(f"Samples: {len(eval_ds)}")
 
 ```python
 for f in os.listdir("."):
-    if f.endswith(".csv"):
+    if f.endswith(".csv") and f.startswith("pred"):
         print(f"  {f}  ({os.path.getsize(f)/1024:.0f} KB)")
 print(f"  mms_kikuyu_int8.onnx  ({os.path.getsize('mms_kikuyu_int8.onnx')/1e6:.0f} MB)")
 ```
