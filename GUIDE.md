@@ -1,6 +1,6 @@
 # Kikuyu ASR — Full Pipeline Guide
 
-Copy-paste each cell into a Kaggle notebook (T4 GPU enabled). Run top to bottom.
+Copy-paste each cell into a notebook with a T4 GPU. Run top to bottom.
 
 ---
 
@@ -8,16 +8,13 @@ Copy-paste each cell into a Kaggle notebook (T4 GPU enabled). Run top to bottom.
 
 ```python
 !pip install -q transformers peft bitsandbytes datasets torch torchaudio \
-    audiomentations kenlm pyctcdecode onnx onnxruntime pandas kagglehub
+    audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 ```
 
 ## Cell 2 — Imports & Setup
 
 ```python
-import os
-import re
-import time
-import torch
+import os, re, time, torch
 import numpy as np
 import pandas as pd
 from datasets import load_dataset, Audio
@@ -35,27 +32,18 @@ print(f"GPU: {torch.cuda.get_device_name(0)}")
 print(f"VRAM: {torch.cuda.get_device_properties(0).total_memory/1e9:.1f} GB")
 ```
 
-## Cell 3 — Download Data
-
-```python
-import kagglehub
-data_path = kagglehub.competition_download("afri-voices-east-africa-asr-hackathon")
-print(f"Data: {data_path}")
-```
-
-## Cell 4 — Load Training Data (Streaming)
+## Cell 3 — Load Training Data
 
 ```python
 train_dataset = load_dataset("Anv-Ke", "kik", split="train", streaming=True)
 train_dataset = train_dataset.cast_column("audio", Audio(sampling_rate=16000))
 
-# Peek at samples
 for i, s in enumerate(train_dataset):
     if i >= 3: break
     print(f"[{i}] {s['text']}")
 ```
 
-## Cell 5 — Text Normalization Function
+## Cell 4 — Text Normalization
 
 ```python
 def normalize_text(text):
@@ -65,7 +53,7 @@ def normalize_text(text):
     return text
 ```
 
-## Cell 6 — Build KenLM Language Model
+## Cell 5 — Build KenLM Language Model
 
 ```python
 print("Collecting transcripts...")
@@ -79,19 +67,19 @@ with open("all_kikuyu_transcripts.txt", "w", encoding="utf-8") as f:
     for t in all_texts:
         f.write(t + "\n")
 
-# Add loanwords for code-switching
+# Loanwords for code-switching robustness
 loanwords = ["school","teacher","computer","hospital","market","phone",
              "money","water","food","road","shule","pesa","maji","chakula","barabara"]
 with open("all_kikuyu_transcripts.txt", "a", encoding="utf-8") as f:
     for w in loanwords:
         f.write(w + "\n")
 
-print(f"Building 3-gram LM...")
+print("Building 3-gram LM...")
 !lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
 print("Done — kikuyu_3gram.arpa ready")
 ```
 
-## Cell 7 — Load MMS Model in 4-bit
+## Cell 6 — Load MMS Model (4-bit)
 
 ```python
 bnb_config = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4")
@@ -106,7 +94,7 @@ model = prepare_model_for_kbit_training(model)
 print("Model loaded")
 ```
 
-## Cell 8 — Attach LoRA Adapters
+## Cell 7 — Attach LoRA
 
 ```python
 lora_config = LoraConfig(
@@ -117,7 +105,7 @@ model = get_peft_model(model, lora_config)
 model.print_trainable_parameters()
 ```
 
-## Cell 9 — Data Augmentation Pipeline
+## Cell 8 — Augmentation Pipeline
 
 ```python
 augment = Compose([
@@ -125,10 +113,10 @@ augment = Compose([
     AddGaussianNoise(min_amplitude=0.001, max_amplitude=0.015, p=0.3),
     ClippingDistortion(min_percentile_threshold=0, max_percentile_threshold=40, p=0.2),
 ])
-print("Augmentation ready")
+print("Augmentation pipeline ready")
 ```
 
-## Cell 10 — Preprocessing Function
+## Cell 9 — Preprocessing
 
 ```python
 def prepare_dataset(batch):
@@ -145,7 +133,7 @@ train_dataset = train_dataset.map(prepare_dataset, remove_columns=train_dataset.
 print("Preprocessing applied")
 ```
 
-## Cell 11 — Training Arguments
+## Cell 10 — Training Config
 
 ```python
 training_args = TrainingArguments(
@@ -166,7 +154,7 @@ training_args = TrainingArguments(
 )
 ```
 
-## Cell 12 — Train (~4 hours on T4)
+## Cell 11 — Train
 
 ```python
 trainer = Trainer(
@@ -179,7 +167,7 @@ trainer = Trainer(
 trainer.train()
 ```
 
-## Cell 13 — Load Best Checkpoint & Export to ONNX
+## Cell 12 — Export to ONNX
 
 ```python
 model = AutoModelForCTC.from_pretrained("./mms-kikuyu")
@@ -194,7 +182,7 @@ torch.onnx.export(
 print("ONNX exported")
 ```
 
-## Cell 14 — INT8 Quantization
+## Cell 13 — INT8 Quantization
 
 ```python
 quantize_dynamic("mms_kikuyu.onnx", "mms_kikuyu_int8.onnx", weight_type=QuantType.QUInt8)
@@ -204,13 +192,14 @@ int8 = os.path.getsize("mms_kikuyu_int8.onnx") / 1e9
 print(f"FP32: {fp32:.2f} GB → INT8: {int8:.2f} GB ({int8/fp32*100:.0f}%)")
 ```
 
-## Cell 15 — Benchmark Inference Speed
+## Cell 14 — Benchmark
 
 ```python
 sess = ort.InferenceSession("mms_kikuyu_int8.onnx", providers=["CPUExecutionProvider"])
 test_input = np.random.randn(1, 16000).astype(np.float32)
 
-for _ in range(10): sess.run(None, {"input_values": test_input})  # warmup
+for _ in range(10):
+    sess.run(None, {"input_values": test_input})
 
 lats = []
 for _ in range(100):
@@ -221,67 +210,61 @@ for _ in range(100):
 print(f"Avg: {np.mean(lats):.1f}ms | Med: {np.median(lats):.1f}ms | P95: {np.percentile(lats,95):.1f}ms")
 ```
 
-## Cell 16 — Load Test Set
+## Cell 15 — Load Evaluation Data
 
 ```python
-test_dataset = load_dataset("DigitalUmuganda/anv_test_data_nt", split="test")
-test_dataset = test_dataset.cast_column("audio", Audio(sampling_rate=16000))
-print(f"Test samples: {len(test_dataset)}")
+eval_dataset = load_dataset("DigitalUmuganda/anv_test_data_nt", split="test")
+eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
+print(f"Evaluation samples: {len(eval_dataset)}")
 ```
 
-## Cell 17 — Run 5 Inference Variants
+## Cell 16 — Run Inference with Multiple Decoding Configs
 
 ```python
-# Load quantized model for inference
 sess = ort.InferenceSession("mms_kikuyu_int8.onnx", providers=["CPUExecutionProvider"])
 processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
 
-variants = [
-    {"alpha": 0.6, "beta": 1.0, "name": "v1_balanced",        "post": False},
-    {"alpha": 0.9, "beta": 1.5, "name": "v2_heavy_lm",        "post": False},
-    {"alpha": 0.6, "beta": 1.0, "name": "v3_ensemble",        "post": False},
-    {"alpha": 0.5, "beta": 0.8, "name": "v4_wide_beam",       "post": False},
-    {"alpha": 0.6, "beta": 1.0, "name": "v5_postprocessed",   "post": True},
+configs = [
+    {"alpha": 0.6, "beta": 1.0, "name": "balanced"},
+    {"alpha": 0.9, "beta": 1.5, "name": "heavy_lm"},
+    {"alpha": 0.5, "beta": 0.8, "name": "wide_beam"},
+    {"alpha": 0.6, "beta": 1.0, "name": "postprocessed", "post": True},
 ]
 
-for v in variants:
-    print(f"\n--- {v['name']} ---")
+for cfg in configs:
+    print(f"\n--- {cfg['name']} ---")
     decoder = build_ctcdecoder(
         processor.tokenizer.get_vocab(),
         kenlm_model_path="kikuyu_3gram.arpa",
-        alpha=v["alpha"], beta=v["beta"],
+        alpha=cfg["alpha"], beta=cfg["beta"],
     )
 
     preds = []
-    for i, s in enumerate(test_dataset):
+    for i, s in enumerate(eval_dataset):
         inp = processor(s["audio"]["array"], sampling_rate=16000, return_tensors="pt")
         ort_inp = {"input_values": inp.input_values.numpy().astype(np.float32)}
         logits = sess.run(None, ort_inp)[0]
         text = decoder.decode(logits.squeeze())
 
-        if v["post"]:
+        if cfg.get("post"):
             text = " ".join(w for w in text.split() if len(w) >= 3)
 
         preds.append({"id": s["id"], "text": text})
-
         if (i+1) % 200 == 0:
-            print(f"  {i+1}/{len(test_dataset)}")
+            print(f"  {i+1}/{len(eval_dataset)}")
 
-    pd.DataFrame(preds).to_csv(f"submission_{v['name']}.csv", index=False)
-    print(f"Saved submission_{v['name']}.csv")
+    pd.DataFrame(preds).to_csv(f"predictions_{cfg['name']}.csv", index=False)
+    print(f"Saved predictions_{cfg['name']}.csv")
 
-print("\nAll 5 submission CSVs ready!")
+print("\nAll predictions generated!")
 ```
 
-## Cell 18 — Summary
+## Cell 17 — Summary
 
 ```python
-print("=== DONE ===")
 print("Files generated:")
 for f in os.listdir("."):
-    if f.startswith("submission_"):
+    if f.startswith("predictions_"):
         print(f"  {f}  ({os.path.getsize(f)/1024:.0f} KB)")
 print(f"  mms_kikuyu_int8.onnx  ({os.path.getsize('mms_kikuyu_int8.onnx')/1e6:.0f} MB)")
 ```
-
-Upload the 5 `submission_*.csv` files to the [Kaggle competition](https://kaggle.com/c/afri-voices-east-africa-asr-hackathon). Also upload the notebook for reproducibility.

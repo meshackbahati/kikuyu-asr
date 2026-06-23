@@ -1,6 +1,5 @@
 """
-Run inference on the test set with configurable decoding parameters.
-Generates submission CSVs for Kaggle.
+Run inference on evaluation data with configurable decoding parameters.
 """
 
 import argparse
@@ -32,13 +31,13 @@ def run_inference(args):
 
     decoder = get_decoder(processor, args.kenlm_path, args.alpha, args.beta)
 
-    test_dataset = load_dataset(
+    eval_dataset = load_dataset(
         "DigitalUmuganda/anv_test_data_nt", split="test"
     )
-    test_dataset = test_dataset.cast_column("audio", Audio(sampling_rate=16000))
+    eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
 
     predictions = []
-    for sample in test_dataset:
+    for sample in eval_dataset:
         inputs = processor(
             sample["audio"]["array"],
             sampling_rate=16000,
@@ -66,7 +65,7 @@ def main():
     parser.add_argument("--alpha", type=float, default=0.6)
     parser.add_argument("--beta", type=float, default=1.0)
     parser.add_argument("--beam-width", type=int, default=5)
-    parser.add_argument("--output", default="submission.csv")
+    parser.add_argument("--output", default="predictions.csv")
     args = parser.parse_args()
 
     run_inference(args)

@@ -2,24 +2,24 @@
 
 Contributions to the Kikuyu ASR project are welcome.
 
-## Roles (Hackathon Team)
+## Areas of Contribution
 
-| Role | Responsibilities |
-|------|-----------------|
-| **ML Engineer** | Model training, hyperparameter tuning, LoRA config, debugging |
-| **Data Engineer** | Data loading, preprocessing, augmentation, KenLM, normalization |
-| **Deployment Engineer** | ONNX export, quantization, latency benchmarking, hardware report |
-| **Technical Writer** | Reports, GitHub setup, license files, README documentation |
+| Area | Focus |
+|------|-------|
+| **ML** | Model training, hyperparameter tuning, LoRA config, debugging |
+| **Data** | Data loading, preprocessing, augmentation, KenLM, text normalization |
+| **Deployment** | ONNX export, quantization, latency benchmarking, edge optimization |
+| **Docs** | Reports, GitHub management, license compliance, README |
 
 ## Process
 
 1. Open an issue to discuss changes before PRs
-2. Ensure code runs on Kaggle T4 or Colab Free T4 (16 GB VRAM)
+2. Ensure code runs on a T4 GPU (16 GB VRAM)
 3. Keep dependencies in `requirements.txt`
 4. All code must be MIT-licensed
 
 ## Guidelines
 
-- Follow existing code style (no comments in source unless necessary)
+- Follow existing code style
 - Test on a sample of the dataset before full training
 - Update `ROADMAP.md` status as phases complete
