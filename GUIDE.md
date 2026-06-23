@@ -32,14 +32,15 @@ print(f"GPU: {torch.cuda.get_device_name(0)}")
 print(f"VRAM: {torch.cuda.get_device_properties(0).total_memory/1e9:.1f} GB")
 ```
 
-## Cell 3 — Download Data
+## Cell 3 — Data Path
 
-On Kaggle the competition data is auto-mounted. On Colab you'll need a Kaggle API key.
+On Kaggle the competition data is auto-mounted at `/kaggle/input/`. On Colab upload via Kaggle API.
 
 ```python
-import kagglehub
-data_path = kagglehub.competition_download("afri-voices-east-africa-asr-hackathon")
-print(f"Data: {data_path}")
+import os
+data_path = "/kaggle/input/competitions/afri-voices-east-africa-asr-hackathon"
+print(f"Data at: {data_path}")
+print("Files:", os.listdir(data_path) if os.path.exists(data_path) else "not mounted")
 ```
 
 ## Cell 4 — Load Training Data (Streaming)
