@@ -1,14 +1,14 @@
 # Kikuyu ASR — Full Pipeline Guide
 
-Copy-paste each cell into a notebook with a T4 GPU. Run top to bottom.
+Copy-paste each cell into a Kaggle notebook (T4 GPU). Run top to bottom.
 
 ---
 
 ## Cell 1 — Install Dependencies
 
 ```python
-!pip install -q transformers peft bitsandbytes datasets torch torchaudio \
-    audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+!pip install -q transformers peft datasets torch torchaudio \
+    audiomentations kenlm pyctcdecode onnx onnxruntime pandas accelerate
 ```
 
 ## Cell 2 — Imports & Setup
@@ -21,8 +21,7 @@ from datasets import load_dataset, Audio
 from transformers import (
     AutoModelForCTC, AutoProcessor, TrainingArguments, Trainer
 )
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from bitsandbytes import BitsAndBytesConfig
+from peft import LoraConfig, get_peft_model
 from audiomentations import Compose, AddGaussianNoise, TimeStretch, ClippingDistortion
 from pyctcdecode import build_ctcdecoder
 import onnxruntime as ort
@@ -67,7 +66,6 @@ with open("all_kikuyu_transcripts.txt", "w", encoding="utf-8") as f:
     for t in all_texts:
         f.write(t + "\n")
 
-# Loanwords for code-switching robustness
 loanwords = ["school","teacher","computer","hospital","market","phone",
              "money","water","food","road","shule","pesa","maji","chakula","barabara"]
 with open("all_kikuyu_transcripts.txt", "a", encoding="utf-8") as f:
@@ -79,19 +77,18 @@ print("Building 3-gram LM...")
 print("Done — kikuyu_3gram.arpa ready")
 ```
 
-## Cell 6 — Load MMS Model (4-bit)
+## Cell 6 — Load MMS Model (FP16, no bitsandbytes)
+
+The model is 300M params and fits in 16 GB T4 VRAM without 4-bit quantization. We load in FP16 to save memory.
 
 ```python
-bnb_config = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4")
-
 model = AutoModelForCTC.from_pretrained(
     "facebook/mms-300m-1024",
-    quantization_config=bnb_config,
+    torch_dtype=torch.float16,
     ignore_mismatched_sizes=True,
 )
 processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
-model = prepare_model_for_kbit_training(model)
-print("Model loaded")
+print("Model loaded in FP16")
 ```
 
 ## Cell 7 — Attach LoRA
@@ -154,7 +151,7 @@ training_args = TrainingArguments(
 )
 ```
 
-## Cell 11 — Train
+## Cell 11 — Train (~4 hours)
 
 ```python
 trainer = Trainer(

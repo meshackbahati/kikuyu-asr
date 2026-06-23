@@ -1,5 +1,6 @@
 """
-QLoRA fine-tuning of MMS-300M for Kikuyu ASR.
+LoRA fine-tuning of MMS-300M for Kikuyu ASR.
+Uses standard LoRA (no bitsandbytes) — model is only 300M params, fits T4 VRAM.
 """
 
 import torch
@@ -9,27 +10,18 @@ from transformers import (
     TrainingArguments,
     Trainer,
 )
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from bitsandbytes import BitsAndBytesConfig
+from peft import LoraConfig, get_peft_model
 from datasets import load_dataset, Audio
 
 from preprocess import normalize_text, prepare_dataset
-from augment import augment
 
 
 def load_model():
-    bnb_config = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-    )
-
     model = AutoModelForCTC.from_pretrained(
         "facebook/mms-300m-1024",
-        quantization_config=bnb_config,
+        torch_dtype=torch.float16,
         ignore_mismatched_sizes=True,
     )
-
-    model = prepare_model_for_kbit_training(model)
 
     lora_config = LoraConfig(
         r=64,
@@ -45,22 +37,24 @@ def load_model():
     return model
 
 
-def load_data(streaming=True):
+def load_data(processor, streaming=True):
     dataset = load_dataset("Anv-Ke", "kik", split="train", streaming=streaming)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=16000))
 
-    # Shuffle with buffer for streaming
     if streaming:
         dataset = dataset.shuffle(buffer_size=1000, seed=42)
 
-    dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names)
+    dataset = dataset.map(
+        lambda b: prepare_dataset(b, processor),
+        remove_columns=dataset.column_names,
+    )
     return dataset
 
 
 def train():
     model = load_model()
     processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
-    dataset = load_data(streaming=True)
+    dataset = load_data(processor, streaming=True)
 
     training_args = TrainingArguments(
         output_dir="./mms-kikuyu",
