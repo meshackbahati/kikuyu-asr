@@ -1,19 +1,34 @@
 """
-Run inference on evaluation data using PyTorch — no onnxruntime needed.
+Run inference on evaluation data with LM beam search decoding.
 """
 
 import argparse
-import torch
 import pandas as pd
+import onnxruntime as ort
+import numpy as np
 from datasets import load_dataset, Audio
-from transformers import AutoModelForCTC, AutoProcessor
+from transformers import AutoProcessor
+from pyctcdecode import build_ctcdecoder
+
+
+def get_decoder(processor, kenlm_path, alpha=0.6, beta=1.0):
+    return build_ctcdecoder(
+        processor.tokenizer.get_vocab(),
+        kenlm_model_path=kenlm_path,
+        alpha=alpha,
+        beta=beta,
+    )
 
 
 def run_inference(args):
-    model = AutoModelForCTC.from_pretrained(args.model_dir)
     processor = AutoProcessor.from_pretrained(args.model_dir)
 
-    model.eval()
+    sess = ort.InferenceSession(
+        args.onnx_path,
+        providers=["CPUExecutionProvider"],
+    )
+
+    decoder = get_decoder(processor, args.kenlm_path, args.alpha, args.beta)
 
     eval_dataset = load_dataset(
         "DigitalUmuganda/anv_test_data_nt", split="test"
@@ -28,12 +43,12 @@ def run_inference(args):
             return_tensors="pt",
         )
 
-        with torch.no_grad():
-            logits = model(inputs.input_values).logits
+        ort_inputs = {
+            "input_values": inputs.input_values.numpy().astype(np.float32)
+        }
+        logits = sess.run(None, ort_inputs)[0]
 
-        predicted_ids = torch.argmax(logits, dim=-1)
-        text = processor.decode(predicted_ids[0])
-
+        text = decoder.decode(logits.squeeze())
         predictions.append({"id": sample["id"], "text": text})
 
     df = pd.DataFrame(predictions)
@@ -44,6 +59,10 @@ def run_inference(args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-dir", default="./mms-kikuyu")
+    parser.add_argument("--onnx-path", default="mms_kikuyu_int8.onnx")
+    parser.add_argument("--kenlm-path", default="kikuyu_3gram.arpa")
+    parser.add_argument("--alpha", type=float, default=0.6)
+    parser.add_argument("--beta", type=float, default=1.0)
     parser.add_argument("--output", default="predictions.csv")
     args = parser.parse_args()
 

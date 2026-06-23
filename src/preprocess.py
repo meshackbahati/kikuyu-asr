@@ -3,13 +3,12 @@ Text normalization and audio preprocessing for Kikuyu ASR.
 """
 
 import re
-from datasets import Audio
 
 
 def normalize_text(text):
     text = text.lower()
-    text = re.sub(r'[.,?!;:\"\(\)\[\]{}]', "", text)
-    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r'[.,?!;:\"\(\)\[\]{}]', '', text)
+    text = re.sub(r'\s+', ' ', text).strip()
     return text
 
 

@@ -1,7 +1,13 @@
 transformers>=4.36.0
 peft>=0.7.0
+bitsandbytes>=0.41.0
 datasets>=2.16.0
 torch>=2.1.0
 torchaudio>=2.1.0
+audiomentations>=0.33.0
+kenlm
+pyctcdecode
+onnx
+onnxruntime
 pandas
 accelerate
