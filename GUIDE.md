@@ -7,7 +7,7 @@ Copy-paste each cell into a Kaggle notebook with a T4 GPU. Run top to bottom.
 ## Cell 1 — Install Dependencies
 
 ```python
-!pip install -q peft datasets audiomentations kenlm pyctcdecode onnx onnxruntime accelerate
+!pip install -q peft datasets kenlm pyctcdecode onnx onnxruntime accelerate
 ```
 
 ## Cell 2 — Setup
