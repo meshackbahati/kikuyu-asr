@@ -1,14 +1,15 @@
 # Kikuyu ASR — Full Pipeline Guide
 
-Copy-paste each cell into a notebook with a T4 GPU. Run top to bottom.
+Copy-paste each cell into a Kaggle or Colab notebook with a T4 GPU. Run top to bottom.
 
 ---
 
-## Cell 1 — Install Dependencies
+## Cell 1 — Install Missing Packages
+
+Kaggle already ships `torch`, `transformers`, `numpy`, `pandas`, `kagglehub`. Only install extras:
 
 ```python
-!pip install -q transformers peft datasets torch torchaudio \
-    audiomentations kenlm pyctcdecode onnx onnxruntime pandas accelerate
+!pip install -q peft datasets audiomentations kenlm pyctcdecode onnx onnxruntime accelerate
 ```
 
 ## Cell 2 — Imports & Setup
@@ -31,7 +32,17 @@ print(f"GPU: {torch.cuda.get_device_name(0)}")
 print(f"VRAM: {torch.cuda.get_device_properties(0).total_memory/1e9:.1f} GB")
 ```
 
-## Cell 3 — Load Training Data
+## Cell 3 — Download Data
+
+On Kaggle the competition data is auto-mounted. On Colab you'll need a Kaggle API key.
+
+```python
+import kagglehub
+data_path = kagglehub.competition_download("afri-voices-east-africa-asr-hackathon")
+print(f"Data: {data_path}")
+```
+
+## Cell 4 — Load Training Data (Streaming)
 
 ```python
 train_dataset = load_dataset("Anv-Ke", "kik", split="train", streaming=True)
@@ -42,7 +53,7 @@ for i, s in enumerate(train_dataset):
     print(f"[{i}] {s['text']}")
 ```
 
-## Cell 4 — Text Normalization
+## Cell 5 — Text Normalization
 
 ```python
 def normalize_text(text):
@@ -52,7 +63,7 @@ def normalize_text(text):
     return text
 ```
 
-## Cell 5 — Build KenLM Language Model
+## Cell 6 — Build KenLM Language Model
 
 ```python
 print("Collecting transcripts...")
@@ -77,7 +88,7 @@ print("Building 3-gram LM...")
 print("Done — kikuyu_3gram.arpa ready")
 ```
 
-## Cell 6 — Load Model in FP16
+## Cell 7 — Load Model in FP16
 
 ```python
 model = AutoModelForCTC.from_pretrained(
@@ -89,7 +100,7 @@ processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
 print("Model loaded in FP16")
 ```
 
-## Cell 7 — Attach LoRA
+## Cell 8 — Attach LoRA
 
 ```python
 lora_config = LoraConfig(
@@ -100,7 +111,7 @@ model = get_peft_model(model, lora_config)
 model.print_trainable_parameters()
 ```
 
-## Cell 8 — Augmentation Pipeline
+## Cell 9 — Augmentation Pipeline
 
 ```python
 augment = Compose([
@@ -111,7 +122,7 @@ augment = Compose([
 print("Augmentation pipeline ready")
 ```
 
-## Cell 9 — Preprocessing
+## Cell 10 — Preprocessing
 
 ```python
 def prepare_dataset(batch):
@@ -128,7 +139,7 @@ train_dataset = train_dataset.map(prepare_dataset, remove_columns=train_dataset.
 print("Preprocessing applied")
 ```
 
-## Cell 10 — Training Config
+## Cell 11 — Training Config
 
 ```python
 training_args = TrainingArguments(
@@ -149,7 +160,7 @@ training_args = TrainingArguments(
 )
 ```
 
-## Cell 11 — Train (~4 hours)
+## Cell 12 — Train (~4 hours)
 
 ```python
 trainer = Trainer(
@@ -162,7 +173,7 @@ trainer = Trainer(
 trainer.train()
 ```
 
-## Cell 12 — Export to ONNX
+## Cell 13 — Export to ONNX
 
 ```python
 model = AutoModelForCTC.from_pretrained("./mms-kikuyu")
@@ -177,7 +188,7 @@ torch.onnx.export(
 print("ONNX exported")
 ```
 
-## Cell 13 — INT8 Quantization
+## Cell 14 — INT8 Quantization
 
 ```python
 quantize_dynamic("mms_kikuyu.onnx", "mms_kikuyu_int8.onnx", weight_type=QuantType.QUInt8)
@@ -187,7 +198,7 @@ int8 = os.path.getsize("mms_kikuyu_int8.onnx") / 1e9
 print(f"FP32: {fp32:.2f} GB → INT8: {int8:.2f} GB ({int8/fp32*100:.0f}%)")
 ```
 
-## Cell 14 — Benchmark
+## Cell 15 — Benchmark
 
 ```python
 sess = ort.InferenceSession("mms_kikuyu_int8.onnx", providers=["CPUExecutionProvider"])
@@ -205,7 +216,7 @@ for _ in range(100):
 print(f"Avg: {np.mean(lats):.1f}ms | Med: {np.median(lats):.1f}ms | P95: {np.percentile(lats,95):.1f}ms")
 ```
 
-## Cell 15 — Load Evaluation Data
+## Cell 16 — Load Evaluation Data
 
 ```python
 eval_dataset = load_dataset("DigitalUmuganda/anv_test_data_nt", split="test")
@@ -213,7 +224,7 @@ eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
 print(f"Evaluation samples: {len(eval_dataset)}")
 ```
 
-## Cell 16 — Run Inference with Multiple Decoding Configs
+## Cell 17 — Run Inference with Multiple Decoding Configs
 
 ```python
 sess = ort.InferenceSession("mms_kikuyu_int8.onnx", providers=["CPUExecutionProvider"])
@@ -254,7 +265,7 @@ for cfg in configs:
 print("\nAll predictions generated!")
 ```
 
-## Cell 17 — Summary
+## Cell 18 — Summary
 
 ```python
 print("Files generated:")
