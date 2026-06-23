@@ -1,0 +1,13 @@
+model_name: "facebook/mms-300m-1024"
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"
+lora:
+  r: 64
+  lora_alpha: 32
+  lora_dropout: 0.1
+  bias: "none"
+  task_type: "CTC"
+  target_modules:
+    - "q_proj"
+    - "v_proj"

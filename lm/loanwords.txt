@@ -1,0 +1,17 @@
+# Common loanwords for code-switching mitigation in KenLM.
+# Expand based on analysis of spontaneous training data.
+school
+teacher
+computer
+hospital
+market
+phone
+money
+water
+food
+road
+shule
+pesa
+maji
+chakula
+barabara
