@@ -98,38 +98,34 @@ pip install -r requirements.txt
 
 ### 2. Download Data
 
-The dataset has **two sub-configs** — `scripted` (read speech, ~183 h) and `unscripted`
-(spontaneous speech, ~571 h). Load them separately:
+The dataset `Anv-ke/kikuyu` has a single config (`default`) with splits
+`train`, `validation`, and `test`. Both read (scripted) and spontaneous
+(unscripted) speech are mixed within each split.
 
 ```python
-from datasets import load_dataset, interleave_datasets
+from datasets import load_dataset
 
-# Scripted or unscripted individually:
-scripted   = load_dataset("Anv-ke/kikuyu", "scripted",   split="train", streaming=True)
-unscripted = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=True)
-
-# Interleave both 50:50 (recommended for training):
-s = load_dataset("Anv-ke/kikuyu", "scripted",   split="train", streaming=True)
-u = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=True)
-train = interleave_datasets([s, u], probabilities=[0.5, 0.5], seed=42)
+# Training:
+train = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
 
 # Evaluation:
-eval = load_dataset("Anv-ke/kikuyu", "unscripted", split="dev_test", streaming=True)
+eval = load_dataset("Anv-ke/kikuyu", split="validation", streaming=True)
+test = load_dataset("Anv-ke/kikuyu", split="test", streaming=True)
 ```
 
 **Fine-grained control over large datasets:**
 ```python
 # First 100 samples only (quick testing):
-subset = scripted.take(100)
+subset = train.take(100)
 
 # Evenly split into 10 shards, use shard 0:
-shard0 = unscripted.shard(num_shards=10, index=0)
+shard0 = train.shard(num_shards=10, index=0)
 
 # Skip first 2000, then take 500:
-subset = scripted.skip(2000).take(500)
+subset = train.skip(2000).take(500)
 
 # Select specific indices (non-streaming):
-# indices = load_dataset("Anv-ke/kikuyu", "scripted", split="train[0:100]")
+# indices = load_dataset("Anv-ke/kikuyu", split="train[0:100]")
 ```
 
 ### 3. Build Language Model

@@ -149,7 +149,7 @@ Face's CDN dropped.
 
 **Fix**: Recreate the dataset handle:
 ```python
-dataset = load_dataset("Anv-ke/kikuyu", "scripted", split="train", streaming=True)
+dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
 dataset = dataset.cast_column("audio", Audio(sampling_rate=16000))
 ```
 

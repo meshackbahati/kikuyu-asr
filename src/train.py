@@ -2,10 +2,8 @@
 QLoRA fine-tuning of MMS-300M for Kikuyu ASR.
 
 Usage:
-    python src/train.py                                # interleave scripted + unscripted
-    python src/train.py --config scripted               # scripted only
-    python src/train.py --config unscripted             # unscripted only
-    python src/train.py --config scripted --max-samples 500  # first 500 scripted samples
+    python src/train.py                                # full training set
+    python src/train.py --max-samples 500               # first 500 samples only
 """
 
 import argparse
@@ -20,7 +18,7 @@ from transformers import (
 )
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 from bitsandbytes import BitsAndBytesConfig
-from datasets import load_dataset, Audio, interleave_datasets
+from datasets import load_dataset, Audio
 
 from preprocess import normalize_text, prepare_dataset
 
@@ -53,17 +51,8 @@ def load_model():
     return model
 
 
-def load_data(processor, config="all", streaming=True, max_samples=None):
-    if config == "all":
-        scripted = load_dataset("Anv-ke/kikuyu", "scripted", split="train", streaming=streaming)
-        unscripted = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=streaming)
-        dataset = interleave_datasets(
-            [scripted, unscripted],
-            probabilities=[0.5, 0.5],
-            seed=42,
-        )
-    else:
-        dataset = load_dataset("Anv-ke/kikuyu", config, split="train", streaming=streaming)
+def load_data(processor, streaming=True, max_samples=None):
+    dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=streaming)
 
     if max_samples is not None:
         dataset = dataset.take(max_samples)
@@ -84,7 +73,6 @@ def train():
     if token := os.environ.get("HF_TOKEN"):
         login(token=token)
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", choices=["scripted", "unscripted", "all"], default="all")
     parser.add_argument("--max-samples", type=int, default=None,
                         help="Limit to first N samples (useful for testing)")
     parser.add_argument("--streaming", action="store_true", default=True)
@@ -92,7 +80,7 @@ def train():
 
     model = load_model()
     processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
-    dataset = load_data(processor, config=args.config, streaming=args.streaming, max_samples=args.max_samples)
+    dataset = load_data(processor, streaming=args.streaming, max_samples=args.max_samples)
 
     training_args = TrainingArguments(
         output_dir="./mms-kikuyu",

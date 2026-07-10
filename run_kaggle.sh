@@ -47,12 +47,11 @@ def norm(t):
     return re.sub(r"[.,?!;:\"(){}[\]]", "", t.lower()).strip()
 
 texts = []
-for config in ("scripted", "unscripted"):
-    ds = load_dataset("Anv-ke/kikuyu", config, split="train", streaming=True)
-    ds = ds.cast_column("audio", Audio(sampling_rate=16000))
-    for i, s in enumerate(ds):
-        texts.append(norm(s["text"]))
-        if (i+1) % 5000 == 0: print(f"  [{config}] {i+1}")
+ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
+ds = ds.cast_column("audio", Audio(sampling_rate=16000))
+for i, s in enumerate(ds):
+    texts.append(norm(s["text"]))
+    if (i+1) % 5000 == 0: print(f"  {i+1}")
 
 with open("all_kikuyu_transcripts.txt", "w") as f:
     for t in texts: f.write(t + "\n")

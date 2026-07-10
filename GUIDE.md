@@ -82,33 +82,21 @@ conda run -n $ENV python3 src/quantize.py
 
 ## Cell 1 — Load Training Data
 
-The dataset has `train`, `dev`, and `dev_test` splits. Each split has
-two **sub-configs** — `scripted` (read speech, ~183 h) and `unscripted`
-(spontaneous speech, ~571 h). Choose the config that fits your use case:
+The dataset `Anv-ke/kikuyu` has splits `train` (754 h), `validation`, and `test`.
+Data is loaded with streaming to handle the 215 GB total size:
 
 ```python
-from datasets import load_dataset, Audio, interleave_datasets
+from datasets import load_dataset, Audio
 
-# --- Scripted only (clean read speech) ---
-train_dataset = load_dataset("Anv-ke/kikuyu", "scripted", split="train", streaming=True)
+train_dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
 
-# --- Unscripted only (spontaneous/conversational) ---
-# train_dataset = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=True)
-
-# --- Both interleaved 50:50 (default for training) ---
-# s = load_dataset("Anv-ke/kikuyu", "scripted", split="train", streaming=True)
-# u = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=True)
-# train_dataset = interleave_datasets([s, u], probabilities=[0.5, 0.5], seed=42)
-
-# --- Fine-grained control ---
+# Fine-grained control for large datasets:
 # First 100 samples (quick testing):
-# train_dataset = load_dataset("Anv-ke/kikuyu", "scripted", split="train", streaming=True).take(100)
-
-# Every 10th sample (sparse sampling):
-# train_dataset = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=True).shard(10, 0)
-
+# train_dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=True).take(100)
+# Every 10th shard (sparse sampling):
+# train_dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=True).shard(10, 0)
 # Skip first 1000, take 500:
-# train_dataset = load_dataset("Anv-ke/kikuyu", "scripted", split="train", streaming=True).skip(1000).take(500)
+# train_dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=True).skip(1000).take(500)
 
 train_dataset = train_dataset.cast_column("audio", Audio(sampling_rate=16000))
 
@@ -131,20 +119,19 @@ def normalize_text(text):
 
 ## Cell 3 — Build KenLM Language Model
 
-For best LM coverage, collect transcripts from **both** scripted and unscripted configs:
+For best LM coverage, collect all transcripts from the training split:
 
 ```python
 from datasets import load_dataset, Audio
 
-print("Collecting transcripts (scripted + unscripted)...")
+print("Collecting transcripts...")
 all_texts = []
-for config in ("scripted", "unscripted"):
-    ds = load_dataset("Anv-ke/kikuyu", config, split="train", streaming=True)
-    ds = ds.cast_column("audio", Audio(sampling_rate=16000))
-    for i, s in enumerate(ds):
-        all_texts.append(normalize_text(s['text']))
-        if (i+1) % 5000 == 0:
-            print(f"  [{config}] {i+1} transcripts")
+ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
+ds = ds.cast_column("audio", Audio(sampling_rate=16000))
+for i, s in enumerate(ds):
+    all_texts.append(normalize_text(s['text']))
+    if (i+1) % 5000 == 0:
+        print(f"  {i+1} transcripts")
 
 with open("all_kikuyu_transcripts.txt", "w", encoding="utf-8") as f:
     for t in all_texts:
@@ -314,13 +301,11 @@ print(f"Avg: {np.mean(lats):.1f}ms | P95: {np.percentile(lats, 95):.1f}ms")
 ```python
 from datasets import load_dataset, Audio
 
-# Unscripted dev_test (default for evaluation)
-eval_dataset = load_dataset("Anv-ke/kikuyu", "unscripted", split="dev_test", streaming=True)
+eval_dataset = load_dataset("Anv-ke/kikuyu", split="validation", streaming=True)
 
-# Alternative configs:
-# eval_dataset = load_dataset("Anv-ke/kikuyu", "scripted", split="dev_test", streaming=True)
-# eval_dataset = load_dataset("Anv-ke/kikuyu", "unscripted", split="dev", streaming=True)
-# eval_dataset = load_dataset("Anv-ke/kikuyu", "unscripted", split="dev_test", streaming=True).take(50)
+# Alternative splits:
+# eval_dataset = load_dataset("Anv-ke/kikuyu", split="test", streaming=True)
+# eval_dataset = load_dataset("Anv-ke/kikuyu", split="validation", streaming=True).take(50)
 
 eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
 for i, s in enumerate(eval_dataset):
