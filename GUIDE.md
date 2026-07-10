@@ -1,40 +1,63 @@
 # Kikuyu ASR — Full Pipeline Guide
 
-Copy-paste each cell into a notebook with a T4 GPU. Run top to bottom.
+Copy-paste each cell into a Kaggle notebook with a T4 GPU. Run top to bottom.
 
 ---
 
-## Cell 1 — Install Dependencies
+## Bootstrap — Isolated Conda Environment
+
+Kaggle's global Python has pinned packages that break when you `pip install`
+our dependencies. These cells bootstrap a **pristine Miniconda environment**
+completely isolated from Kaggle's broken global packages.
+
+**The kernel will restart once after Cell B1** — this is normal and expected.
+
+### Cell B1 — Install CondaColab (kernel restarts)
 
 ```python
-!pip install -q transformers peft bitsandbytes datasets torch torchaudio \
-    audiomentations kenlm pyctcdecode onnx onnxruntime pandas accelerate
+!pip install -q condacolab
+import condacolab
+condacolab.install()
+# After kernel restart, continue from Cell B2.
 ```
 
-## Cell 2 — Imports & Setup
+### Cell B2 — Install all packages inside the isolated conda base
+
+After restart, the kernel is running inside Miniconda, isolated from Kaggle's global Python.
 
 ```python
-import os, re, time, torch
-import numpy as np
-import pandas as pd
-from datasets import load_dataset, Audio
-from transformers import (
-    AutoModelForCTC, AutoProcessor, TrainingArguments, Trainer
-)
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from bitsandbytes import BitsAndBytesConfig
-from audiomentations import Compose, AddGaussianNoise, TimeStretch, ClippingDistortion
-from pyctcdecode import build_ctcdecoder
-import onnxruntime as ort
-from onnxruntime.quantization import quantize_dynamic, QuantType
+import condacolab
+condacolab.check()  # verify conda is active
 
+# Core ML stack from conda-forge (binary-compatible, no version conflicts)
+!conda install -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -c conda-forge transformers datasets accelerate -y
+
+# Pip-only packages — still inside isolated conda, not Kaggle global
+!pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+```
+
+### Cell B3 — Verify environment
+
+```python
+import torch, transformers, bitsandbytes, kenlm, pyctcdecode, onnxruntime
+print("All imports OK")
+print(f"PyTorch {torch.__version__}, CUDA: {torch.cuda.is_available()}")
 print(f"GPU: {torch.cuda.get_device_name(0)}")
 print(f"VRAM: {torch.cuda.get_device_properties(0).total_memory/1e9:.1f} GB")
 ```
 
-## Cell 3 — Load Training Data
+---
+
+## Pipeline
+
+All cells run natively inside the isolated conda environment.
+
+## Cell 1 — Load Training Data
 
 ```python
+from datasets import load_dataset, Audio
+
 train_dataset = load_dataset("Anv-Ke", "kik", split="train", streaming=True)
 train_dataset = train_dataset.cast_column("audio", Audio(sampling_rate=16000))
 
@@ -43,9 +66,11 @@ for i, s in enumerate(train_dataset):
     print(f"[{i}] {s['text']}")
 ```
 
-## Cell 4 — Text Normalization
+## Cell 2 — Text Normalization
 
 ```python
+import re
+
 def normalize_text(text):
     text = text.lower()
     text = re.sub(r'[.,?!;:\"\(\)\[\]{}]', '', text)
@@ -53,7 +78,7 @@ def normalize_text(text):
     return text
 ```
 
-## Cell 5 — Build KenLM Language Model
+## Cell 3 — Build KenLM Language Model
 
 ```python
 print("Collecting transcripts...")
@@ -78,9 +103,13 @@ print("Building 3-gram LM...")
 print("Done — kikuyu_3gram.arpa ready")
 ```
 
-## Cell 6 — Load Model (QLoRA 4-bit)
+## Cell 4 — Load Model (QLoRA 4-bit)
 
 ```python
+from transformers import AutoModelForCTC, AutoProcessor
+from peft import prepare_model_for_kbit_training
+from bitsandbytes import BitsAndBytesConfig
+
 bnb_config = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4")
 
 model = AutoModelForCTC.from_pretrained(
@@ -93,9 +122,11 @@ model = prepare_model_for_kbit_training(model)
 print("Model loaded in 4-bit")
 ```
 
-## Cell 7 — Attach LoRA
+## Cell 5 — Attach LoRA
 
 ```python
+from peft import LoraConfig, get_peft_model
+
 lora_config = LoraConfig(
     r=64, lora_alpha=32, lora_dropout=0.1, bias="none",
     task_type="CTC", target_modules=["q_proj", "v_proj"],
@@ -104,9 +135,11 @@ model = get_peft_model(model, lora_config)
 model.print_trainable_parameters()
 ```
 
-## Cell 8 — Augmentation Pipeline
+## Cell 6 — Augmentation Pipeline
 
 ```python
+from audiomentations import Compose, AddGaussianNoise, TimeStretch, ClippingDistortion
+
 augment = Compose([
     TimeStretch(min_rate=0.9, max_rate=1.1, leave_length_unchanged=True, p=0.5),
     AddGaussianNoise(min_amplitude=0.001, max_amplitude=0.015, p=0.3),
@@ -115,7 +148,7 @@ augment = Compose([
 print("Augmentation ready")
 ```
 
-## Cell 9 — Preprocessing
+## Cell 7 — Preprocessing
 
 ```python
 def prepare_dataset(batch):
@@ -132,9 +165,11 @@ train_dataset = train_dataset.map(prepare_dataset, remove_columns=train_dataset.
 print("Preprocessing applied")
 ```
 
-## Cell 10 — Training Config
+## Cell 8 — Training Config
 
 ```python
+from transformers import TrainingArguments
+
 training_args = TrainingArguments(
     output_dir="./mms-kikuyu",
     per_device_train_batch_size=8,
@@ -153,9 +188,11 @@ training_args = TrainingArguments(
 )
 ```
 
-## Cell 11 — Train
+## Cell 9 — Train (~4 hours)
 
 ```python
+from transformers import Trainer
+
 trainer = Trainer(
     model=model,
     args=training_args,
@@ -166,7 +203,7 @@ trainer = Trainer(
 trainer.train()
 ```
 
-## Cell 12 — Export to ONNX
+## Cell 10 — Export to ONNX
 
 ```python
 model = AutoModelForCTC.from_pretrained("./mms-kikuyu")
@@ -181,9 +218,12 @@ torch.onnx.export(
 print("ONNX exported")
 ```
 
-## Cell 13 — INT8 Quantization
+## Cell 11 — INT8 Quantization
 
 ```python
+from onnxruntime.quantization import quantize_dynamic, QuantType
+import os
+
 quantize_dynamic("mms_kikuyu.onnx", "mms_kikuyu_int8.onnx", weight_type=QuantType.QUInt8)
 
 fp32 = os.path.getsize("mms_kikuyu.onnx") / 1e9
@@ -191,9 +231,12 @@ int8 = os.path.getsize("mms_kikuyu_int8.onnx") / 1e9
 print(f"FP32: {fp32:.2f} GB → INT8: {int8:.2f} GB ({int8/fp32*100:.0f}%)")
 ```
 
-## Cell 14 — Benchmark
+## Cell 12 — Benchmark
 
 ```python
+import time, numpy as np
+import onnxruntime as ort
+
 sess = ort.InferenceSession("mms_kikuyu_int8.onnx", providers=["CPUExecutionProvider"])
 test_input = np.random.randn(1, 16000).astype(np.float32)
 
@@ -208,7 +251,7 @@ for _ in range(100):
 print(f"Avg: {np.mean(lats):.1f}ms | P95: {np.percentile(lats, 95):.1f}ms")
 ```
 
-## Cell 15 — Load Evaluation Data
+## Cell 13 — Load Evaluation Data
 
 ```python
 eval_dataset = load_dataset("DigitalUmuganda/anv_test_data_nt", split="test")
@@ -216,9 +259,12 @@ eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
 print(f"Samples: {len(eval_dataset)}")
 ```
 
-## Cell 16 — Run Inference with Multiple Decoding Configs
+## Cell 14 — Run Inference with Multiple Decoding Configs
 
 ```python
+from pyctcdecode import build_ctcdecoder
+import pandas as pd
+
 sess = ort.InferenceSession("mms_kikuyu_int8.onnx", providers=["CPUExecutionProvider"])
 processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
 
@@ -257,10 +303,9 @@ for cfg in configs:
 print("\nAll predictions generated!")
 ```
 
-## Cell 17 — Summary
+## Cell 15 — Summary
 
 ```python
-print("Files generated:")
 for f in os.listdir("."):
     if f.startswith("predictions_"):
         print(f"  {f}  ({os.path.getsize(f)/1024:.0f} KB)")

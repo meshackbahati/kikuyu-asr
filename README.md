@@ -48,15 +48,41 @@ kikuyu-asr/
 │   └── training_args.yaml  # Training arguments
 ├── reports/                # Benchmarking and technical reports
 ├── notebooks/
-│   └── asr_pipeline.ipynb  # End-to-end pipeline notebook
+│   ├── kaggle_training_template.ipynb  # Master template with isolated env bootstrap
+│   └── asr_pipeline.ipynb              # End-to-end pipeline notebook
+├── setup.sh                # Isolated conda environment bootstrap script
+├── run_kaggle.sh           # Isolated execution wrapper for all pipeline steps
 ├── requirements.txt        # Python dependencies
+├── KAGGLE_GUIDE.md          # Kaggle-specific isolated environment guide
 ├── README.md
 └── ROADMAP.md
 ```
 
 ---
 
-## Quick Start
+## Kaggle Training (Isolated Environment)
+
+Kaggle's global Python packages are pinned and cause version conflicts.
+The entire pipeline runs inside a **pristine Miniconda environment** bootstrapped
+via `condacolab`. See [`KAGGLE_GUIDE.md`](KAGGLE_GUIDE.md) for full instructions.
+
+**Quick start — Notebook:**
+```python
+!pip install -q condacolab
+import condacolab; condacolab.install()
+# kernel restarts, then:
+!conda install -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -c conda-forge transformers datasets accelerate -y
+!pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+```
+
+**Quick start — Bash:**
+```bash
+bash setup.sh                    # one-time env creation
+bash run_kaggle.sh all           # full pipeline
+```
+
+## Local / Non-Kaggle
 
 ### 1. Install Dependencies
 
