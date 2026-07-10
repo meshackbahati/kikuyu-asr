@@ -126,14 +126,14 @@ def normalize_text(text):
 For best LM coverage, collect all transcripts from the training split:
 
 ```python
-from datasets import load_dataset, Audio
+from datasets import load_dataset
 
 print("Collecting transcripts...")
 all_texts = []
 ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
-ds = ds.cast_column("audio", Audio(sampling_rate=16000))
 for i, s in enumerate(ds):
-    all_texts.append(normalize_text(s['transcription']))
+    if s.get("transcription"):
+        all_texts.append(normalize_text(s['transcription']))
     if (i+1) % 5000 == 0:
         print(f"  {i+1} transcripts")
 
