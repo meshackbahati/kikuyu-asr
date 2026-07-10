@@ -95,8 +95,8 @@ multiple restarts or an infinite restart loop.
 - **Manual approach**: Skip condacolab and use Colab's built-in environment instead.
   Colab's global packages are less restricted than Kaggle's. Run:
   ```python
-  !pip install transformers datasets accelerate peft bitsandbytes audiomentations
-  !pip install kenlm pyctcdecode onnx onnxruntime pandas
+  !pip install transformers datasets accelerate peft bitsandbytes audiomentations torchcodec
+  !pip install kenlm pyctcdecode onnx onnxruntime pandas torchcodec
   ```
   (No conda isolation needed on Colab — it works with plain pip in most cases.)
 

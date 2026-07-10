@@ -40,13 +40,13 @@ ENV = "kaggle_env"
 !conda install -n $ENV -c conda-forge transformers datasets accelerate -y
 
 # Pip-only packages — also inside $ENV
-!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas torchcodec
 ```
 
 ### Cell B3 — Verify environment
 
 ```python
-import torch, transformers, bitsandbytes, kenlm, pyctcdecode, onnxruntime
+import torch, transformers, datasets, bitsandbytes, kenlm, pyctcdecode, onnxruntime, torchcodec
 print("All imports OK")
 print(f"PyTorch {torch.__version__}, CUDA: {torch.cuda.is_available()}")
 print(f"GPU: {torch.cuda.get_device_name(0)}")

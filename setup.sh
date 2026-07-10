@@ -62,7 +62,7 @@ conda install -n "${ENV_NAME}" -c conda-forge \
 # ---- Step 5: Install pip-only packages INSIDE the env ----
 echo "[install] Installing pip-only packages inside ${ENV_NAME}..."
 conda run -n "${ENV_NAME}" pip install \
-    peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+    peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas torchcodec
 
 # ---- Step 6: Verify ----
 echo ""

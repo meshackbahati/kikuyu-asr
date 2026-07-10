@@ -76,7 +76,7 @@ ENV = "kaggle_env"               # change to any name you prefer
 !conda create -n $ENV python=3.10 -y
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
 !conda install -n $ENV -c conda-forge transformers datasets accelerate -y
-!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas torchcodec
 # Set your HF token (get one at https://huggingface.co/settings/tokens):
 import os; os.environ["HF_TOKEN"] = "hf_your_token_here"
 ```
