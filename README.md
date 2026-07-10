@@ -53,7 +53,8 @@ kikuyu-asr/
 ├── setup.sh                # Isolated conda environment bootstrap script
 ├── run_kaggle.sh           # Isolated execution wrapper for all pipeline steps
 ├── requirements.txt        # Python dependencies
-├── KAGGLE_GUIDE.md          # Kaggle-specific isolated environment guide
+├── KAGGLE_GUIDE.md           # Kaggle-specific isolated environment guide
+├── TROUBLESHOOTING.md        # Common errors and fixes for all platforms
 ├── README.md
 └── ROADMAP.md
 ```
@@ -92,20 +93,38 @@ pip install -r requirements.txt
 
 ### 2. Download Data
 
+The dataset has **two sub-configs** — `scripted` (read speech, ~183 h) and `unscripted`
+(spontaneous speech, ~571 h). Load them separately:
+
 ```python
-from datasets import load_dataset
-train = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
-eval  = load_dataset("Anv-ke/kikuyu", "unscripted", split="dev_test", streaming=True)
+from datasets import load_dataset, interleave_datasets
+
+# Scripted or unscripted individually:
+scripted   = load_dataset("Anv-ke/kikuyu", "scripted",   split="train", streaming=True)
+unscripted = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=True)
+
+# Interleave both 50:50 (recommended for training):
+s = load_dataset("Anv-ke/kikuyu", "scripted",   split="train", streaming=True)
+u = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=True)
+train = interleave_datasets([s, u], probabilities=[0.5, 0.5], seed=42)
+
+# Evaluation:
+eval = load_dataset("Anv-ke/kikuyu", "unscripted", split="dev_test", streaming=True)
 ```
 
-**Ranging / subsets:**
+**Fine-grained control over large datasets:**
 ```python
-# First 100 samples for quick testing:
-subset = load_dataset("Anv-ke/kikuyu", split="train[0:100]", streaming=True)
+# First 100 samples only (quick testing):
+subset = scripted.take(100)
 
-# Load scripted vs unscripted separately:
-scripted   = load_dataset("Anv-ke/kikuyu", "scripted", split="train")
-unscripted = load_dataset("Anv-ke/kikuyu", "unscripted", split="train")
+# Evenly split into 10 shards, use shard 0:
+shard0 = unscripted.shard(num_shards=10, index=0)
+
+# Skip first 2000, then take 500:
+subset = scripted.skip(2000).take(500)
+
+# Select specific indices (non-streaming):
+# indices = load_dataset("Anv-ke/kikuyu", "scripted", split="train[0:100]")
 ```
 
 ### 3. Build Language Model

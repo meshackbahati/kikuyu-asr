@@ -141,66 +141,21 @@ namespace.
 
 ## 6. Troubleshooting
 
-### Kernel restarts after `condacolab.install()`
+See [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) for a comprehensive guide covering
+internet issues on Kaggle/Colab, dataset access errors, GPU memory problems,
+condacolab failures, and package-specific fixes.
 
-**Expected**. CondaColab modifies the system PATH and Python executable to point
-to the new Miniconda installation. The kernel must restart to pick up the changes.
-After restart, simply run all cells from the top.
+### Quick reference — common issues
 
-### `conda: command not found` in bash cells
-
-If running bash cells manually (not using the template), ensure you initialize conda:
-
-```bash
-eval "$(/usr/local/conda/bin/conda shell.bash hook)"
-conda activate kaggle_env
-```
-
-### `bitsandbytes` still fails after install
-
-`bitsandbytes` requires a CUDA-compatible PyTorch. Verify CUDA is visible inside
-the env:
-
-```python
-!source activate kaggle_env && python3 -c "import torch; print(torch.cuda.is_available())"
-```
-
-If `False`, ensure the notebook has a GPU accelerator enabled (Settings → Accelerator).
-
-### `lmplz: command not found`
-
-The `kenlm` package installs the `lmplz` binary, but it may not be on PATH inside
-the conda env. Use the full path or invoke via python:
-
-```python
-!source activate kaggle_env && python3 -m kenlm.lmplz -o 3 --text transcripts.txt --arpa out.arpa
-```
-
-### Out of disk space
-
-Conda environments take ~5-8 GB. Kaggle provides ~20 GB of working disk. If you
-run low:
-
-```bash
-# Remove cached tarballs
-conda clean -a -y
-```
-
-### `pyctcdecode` causes numpy version conflict
-
-If numpy gets upgraded inside the conda env, pin it before installing:
-
-```python
-!source activate kaggle_env && pip install numpy==1.26.4 && pip install pyctcdecode
-```
-
-### `onnxruntime` fails to install
-
-Try the `onnxruntime-gpu` variant or pin to a specific version:
-
-```python
-!source activate kaggle_env && pip install onnxruntime==1.17.1
-```
+| Symptom | Likely fix |
+|---------|------------|
+| `condacolab.install()` causes kernel restart | **Expected** — run all cells from top after restart |
+| `conda: command not found` | `eval "$(/usr/local/conda/bin/conda shell.bash hook)"` |
+| `bitsandbytes` import fails | Check GPU is enabled; verify CUDA with `torch.cuda.is_available()` |
+| `lmplz: command not found` | Use `python3 -m kenlm.lmplz` instead |
+| Out of disk | `conda clean -a -y` |
+| `pyctcdecode` numpy conflict | `pip install numpy==1.26.4` before pyctcdecode |
+| `onnxruntime` install fails | `pip install onnxruntime==1.17.1` |
 
 ---
 
