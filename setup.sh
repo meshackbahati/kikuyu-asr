@@ -57,12 +57,16 @@ conda install -n "${ENV_NAME}" -c pytorch -c nvidia -c conda-forge \
 
 echo "[install] Installing Hugging Face stack from conda-forge..."
 conda install -n "${ENV_NAME}" -c conda-forge \
-    transformers 'datasets<5.0.0' accelerate -y
+    transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
 
 # ---- Step 5: Install pip-only packages INSIDE the env ----
 echo "[install] Installing pip-only packages inside ${ENV_NAME}..."
 conda run -n "${ENV_NAME}" pip install \
     peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+
+# ---- Step 5b: Force datasets <4 and install soundfile ----
+conda run -n "${ENV_NAME}" pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
+conda run -n "${ENV_NAME}" pip uninstall torchcodec -y 2>/dev/null || true
 
 # ---- Step 6: Verify ----
 echo ""

@@ -37,10 +37,14 @@ ENV = "kaggle_env"
 
 # Core ML stack — install INSIDE $ENV using -n flag
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -n $ENV -c conda-forge transformers 'datasets<5.0.0' accelerate -y
+!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
 
 # Pip-only packages — also inside $ENV
 !conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+
+# Force datasets <4 (conda may skip downgrade in existing envs)
+!conda run -n $ENV pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
+!conda run -n $ENV pip uninstall torchcodec -y 2>/dev/null; echo "torchcodec cleaned"
 ```
 
 ### Cell B3 — Verify environment
