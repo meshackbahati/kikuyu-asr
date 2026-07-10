@@ -72,9 +72,10 @@ via `condacolab`. See [`KAGGLE_GUIDE.md`](KAGGLE_GUIDE.md) for full instructions
 !pip install -q condacolab
 import condacolab; condacolab.install()
 # kernel restarts, then:
+!conda create -n kaggle_env python=3.10 -y
 !conda install -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
 !conda install -c conda-forge transformers datasets accelerate -y
-!pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+!conda run -n kaggle_env pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 ```
 
 **Quick start — Bash:**

@@ -130,7 +130,7 @@ with open("all_kikuyu_transcripts.txt", "a", encoding="utf-8") as f:
         f.write(w + "\n")
 
 print("Building 3-gram LM...")
-!lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
+!python3 -m kenlm.lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
 print("Done — kikuyu_3gram.arpa ready")
 ```
 
