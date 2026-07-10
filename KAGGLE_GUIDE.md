@@ -81,7 +81,20 @@ ENV = "kaggle_env"
     peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 ```
 
-### Step 3 — Run Pipeline
+### Step 3 — Set Hugging Face token (gated dataset)
+
+The dataset `Anv-ke/kikuyu` is gated. Get a read token at
+https://huggingface.co/settings/tokens, then:
+
+```python
+import os
+os.environ["HF_TOKEN"] = "hf_your_token_here"
+```
+
+All scripts (`build_lm.py`, `train.py`, `inference.py`) pick up `HF_TOKEN`
+automatically. Set it once per session and you're done.
+
+### Step 4 — Run Pipeline
 
 Every training/export/inference command is wrapped with `conda run -n $ENV`:
 

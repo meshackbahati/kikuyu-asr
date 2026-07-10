@@ -9,6 +9,8 @@ Usage:
 """
 
 import argparse
+import os
+from huggingface_hub import login
 import pandas as pd
 import onnxruntime as ort
 import numpy as np
@@ -65,6 +67,8 @@ def run_inference(args):
 
 
 def main():
+    if token := os.environ.get("HF_TOKEN"):
+        login(token=token)
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-dir", default="./mms-kikuyu")
     parser.add_argument("--onnx-path", default="mms_kikuyu_int8.onnx")

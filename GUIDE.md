@@ -53,6 +53,19 @@ print(f"GPU: {torch.cuda.get_device_name(0)}")
 print(f"VRAM: {torch.cuda.get_device_properties(0).total_memory/1e9:.1f} GB")
 ```
 
+### Cell B4 — Set Hugging Face token (gated dataset)
+
+The dataset `Anv-ke/kikuyu` is **gated**. Get a read token at
+https://huggingface.co/settings/tokens, then paste it below:
+
+```python
+import os
+os.environ["HF_TOKEN"] = "hf_your_token_here"
+```
+
+All scripts (`build_lm.py`, `train.py`, `inference.py`) automatically pick
+up `HF_TOKEN` from the environment — you only set it once per session.
+
 ---
 
 ## Pipeline

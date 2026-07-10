@@ -129,16 +129,13 @@ authenticate with a Hugging Face token.
 2. Visit https://huggingface.co/datasets/Anv-ke/kikuyu and click
    "Agree and access repository" to accept the terms.
 3. Generate a read token at https://huggingface.co/settings/tokens
-4. In your notebook, log in:
-   ```python
-   from huggingface_hub import notebook_login
-   notebook_login()  # paste your token
-   ```
-   Or set the token as an environment variable:
+4. Set the token before loading the dataset:
    ```python
    import os
    os.environ["HF_TOKEN"] = "hf_your_token_here"
    ```
+   All scripts (`build_lm.py`, `train.py`, `inference.py`) read this
+   automatically. Set it once per session.
 
 ### Symptom: `DatasetNotFoundError: Dataset 'Anv-ke/kikuyu' not found`
 

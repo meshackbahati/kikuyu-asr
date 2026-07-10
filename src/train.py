@@ -9,6 +9,8 @@ Usage:
 """
 
 import argparse
+import os
+from huggingface_hub import login
 import torch
 from transformers import (
     AutoModelForCTC,
@@ -79,6 +81,8 @@ def load_data(processor, config="all", streaming=True, max_samples=None):
 
 
 def train():
+    if token := os.environ.get("HF_TOKEN"):
+        login(token=token)
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", choices=["scripted", "unscripted", "all"], default="all")
     parser.add_argument("--max-samples", type=int, default=None,
