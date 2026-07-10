@@ -55,10 +55,21 @@ All cells run natively inside the isolated conda environment.
 
 ## Cell 1 — Load Training Data
 
+The dataset has `train`, `dev`, and `dev_test` splits, each with `scripted` and `unscripted` sub-configs.
+
 ```python
 from datasets import load_dataset, Audio
 
-train_dataset = load_dataset("Anv-Ke", "kik", split="train", streaming=True)
+# Load all training data (scripted + unscripted combined)
+train_dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
+
+# Or load only a subset for quick testing:
+# train_subset = load_dataset("Anv-ke/kikuyu", split="train[0:100]", streaming=True)
+
+# Or load scripted vs unscripted separately:
+# train_scripted = load_dataset("Anv-ke/kikuyu", "scripted", split="train", streaming=True)
+# train_unscripted = load_dataset("Anv-ke/kikuyu", "unscripted", split="train", streaming=True)
+
 train_dataset = train_dataset.cast_column("audio", Audio(sampling_rate=16000))
 
 for i, s in enumerate(train_dataset):
@@ -254,9 +265,13 @@ print(f"Avg: {np.mean(lats):.1f}ms | P95: {np.percentile(lats, 95):.1f}ms")
 ## Cell 13 — Load Evaluation Data
 
 ```python
-eval_dataset = load_dataset("DigitalUmuganda/anv_test_data_nt", split="test")
+eval_dataset = load_dataset("Anv-ke/kikuyu", "unscripted", split="dev_test", streaming=True)
+# Or use scripted: load_dataset("Anv-ke/kikuyu", "scripted", split="dev_test", streaming=True)
+# Or take a range: load_dataset("Anv-ke/kikuyu", split="dev_test[0:50]", streaming=True)
 eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
-print(f"Samples: {len(eval_dataset)}")
+for i, s in enumerate(eval_dataset):
+    if i >= 3: break
+    print(f"[{i}] {s['text']}")
 ```
 
 ## Cell 14 — Run Inference with Multiple Decoding Configs

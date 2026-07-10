@@ -90,7 +90,25 @@ bash run_kaggle.sh all           # full pipeline
 pip install -r requirements.txt
 ```
 
-### 2. Build Language Model
+### 2. Download Data
+
+```python
+from datasets import load_dataset
+train = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
+eval  = load_dataset("Anv-ke/kikuyu", "unscripted", split="dev_test", streaming=True)
+```
+
+**Ranging / subsets:**
+```python
+# First 100 samples for quick testing:
+subset = load_dataset("Anv-ke/kikuyu", split="train[0:100]", streaming=True)
+
+# Load scripted vs unscripted separately:
+scripted   = load_dataset("Anv-ke/kikuyu", "scripted", split="train")
+unscripted = load_dataset("Anv-ke/kikuyu", "unscripted", split="train")
+```
+
+### 3. Build Language Model
 
 ```bash
 bash lm/build_lm.sh

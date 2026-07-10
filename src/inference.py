@@ -31,7 +31,7 @@ def run_inference(args):
     decoder = get_decoder(processor, args.kenlm_path, args.alpha, args.beta)
 
     eval_dataset = load_dataset(
-        "DigitalUmuganda/anv_test_data_nt", split="test"
+        "Anv-ke/kikuyu", "unscripted", split="dev_test", streaming=True
     )
     eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
 

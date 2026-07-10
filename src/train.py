@@ -45,7 +45,7 @@ def load_model():
 
 
 def load_data(processor, streaming=True):
-    dataset = load_dataset("Anv-Ke", "kik", split="train", streaming=streaming)
+    dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=streaming)
     dataset = dataset.cast_column("audio", Audio(sampling_rate=16000))
 
     if streaming:

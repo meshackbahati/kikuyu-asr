@@ -41,7 +41,7 @@ step_build_lm() {
 from datasets import load_dataset, Audio
 import re
 
-ds = load_dataset('Anv-Ke', 'kik', split='train', streaming=True)
+ds = load_dataset('Anv-ke/kikuyu', split='train', streaming=True)
 ds = ds.cast_column('audio', Audio(sampling_rate=16000))
 
 def norm(t):

@@ -9,7 +9,7 @@
 | Task | Status |
 |------|--------|
 | Repository setup (README, ROADMAP, LICENSE, `.gitignore`) | Done |
-| Data access — Hugging Face `Anv-Ke` | Pending |
+| Data access — Hugging Face `Anv-ke/kikuyu` | Pending |
 | Environment validation (T4 GPU) | Pending |
 | Loanword list from data analysis | Pending |
 
