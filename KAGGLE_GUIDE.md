@@ -33,7 +33,7 @@ ModuleNotFoundError: No module named 'bitsandbytes'
 
 **Solution**: Install a fresh Miniconda environment. Conda-forge packages ship
 with their own compiled binaries and are isolated from the global namespace.
-Every command runs inside `conda run -n kaggle_env`, so the global
+Every command runs inside `conda run -n $ENV`, so the global
 environment is never touched.
 
 ---
@@ -69,22 +69,26 @@ condacolab.install()
 
 ### Step 2 — Create Environment
 
+Set `ENV` at the top of the cell — change the string to whatever name you prefer:
+
 ```python
-!conda create -n kaggle_env python=3.10 -y
-!conda install -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -c conda-forge transformers datasets accelerate -y
-!conda run -n kaggle_env pip install \
+ENV = "kaggle_env"
+
+!conda create -n $ENV python=3.10 -y
+!conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -n $ENV -c conda-forge transformers datasets accelerate -y
+!conda run -n $ENV pip install \
     peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 ```
 
 ### Step 3 — Run Pipeline
 
-Every training/export/inference command is wrapped with `conda run -n kaggle_env`:
+Every training/export/inference command is wrapped with `conda run -n $ENV`:
 
 ```python
-!conda run -n kaggle_env python3 src/train.py
-!conda run -n kaggle_env python3 src/quantize.py
-!conda run -n kaggle_env python3 src/inference.py --output predictions.csv
+!conda run -n $ENV python3 src/train.py
+!conda run -n $ENV python3 src/quantize.py
+!conda run -n $ENV python3 src/inference.py --output predictions.csv
 ```
 
 ---
@@ -117,16 +121,17 @@ condacolab.install()
 Downloads Miniconda → installs to /usr/local/conda/
     │
     ▼
-conda create -n kaggle_env python=3.10
+ENV = "kaggle_env"
+conda create -n $ENV python=3.10
     │
     ▼
-conda install -c conda-forge pytorch+cuda114 transformers datasets accelerate
+conda install -n $ENV -c conda-forge pytorch+cuda114 transformers datasets accelerate
     │  (pre-compiled, no ABI conflicts)
     ▼
-pip install peft bitsandbytes audiomentations ...
+conda run -n $ENV pip install peft bitsandbytes audiomentations ...
     │  (inside conda env — isolated from global)
     ▼
-conda run -n kaggle_env python3 src/train.py
+conda run -n $ENV python3 src/train.py
     │  (execution stays inside isolated env)
     ▼
 All packages work without conflicts
@@ -160,4 +165,4 @@ condacolab failures, and package-specific fixes.
 ---
 
 > **Golden Rule**: Never `pip install` outside the conda env on Kaggle. Always
-> use `conda run -n kaggle_env` to execute any pip or python command.
+> use `conda run -n $ENV` to execute any pip or python command.

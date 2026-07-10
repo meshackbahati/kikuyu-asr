@@ -72,16 +72,18 @@ via `condacolab`. See [`KAGGLE_GUIDE.md`](KAGGLE_GUIDE.md) for full instructions
 !pip install -q condacolab
 import condacolab; condacolab.install()
 # kernel restarts, then:
-!conda create -n kaggle_env python=3.10 -y
-!conda install -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -c conda-forge transformers datasets accelerate -y
-!conda run -n kaggle_env pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+ENV = "kaggle_env"               # change to any name you prefer
+!conda create -n $ENV python=3.10 -y
+!conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -n $ENV -c conda-forge transformers datasets accelerate -y
+!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 ```
 
 **Quick start — Bash:**
 ```bash
-bash setup.sh                    # one-time env creation
-bash run_kaggle.sh all           # full pipeline
+export KAGGLE_ENV_NAME=my_env     # optional, defaults to "kaggle_env"
+bash setup.sh                     # one-time env creation
+bash run_kaggle.sh all            # full pipeline
 ```
 
 ## Local / Non-Kaggle

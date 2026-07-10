@@ -21,7 +21,7 @@ condacolab.install()
 # After kernel restart, continue from Cell B2.
 ```
 
-### Cell B2 — Install all packages inside the isolated conda base
+### Cell B2 — Install all packages inside a named conda environment
 
 After restart, the kernel is running inside Miniconda, isolated from Kaggle's global Python.
 
@@ -29,12 +29,18 @@ After restart, the kernel is running inside Miniconda, isolated from Kaggle's gl
 import condacolab
 condacolab.check()  # verify conda is active
 
-# Core ML stack from conda-forge (binary-compatible, no version conflicts)
-!conda install -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -c conda-forge transformers datasets accelerate -y
+# Choose your environment name — change "kaggle_env" to anything you like
+ENV = "kaggle_env"
 
-# Pip-only packages — still inside isolated conda, not Kaggle global
-!pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+# Create clean environment with Python 3.10
+!conda create -n $ENV python=3.10 -y
+
+# Core ML stack — install INSIDE $ENV using -n flag
+!conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -n $ENV -c conda-forge transformers datasets accelerate -y
+
+# Pip-only packages — also inside $ENV
+!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 ```
 
 ### Cell B3 — Verify environment
@@ -51,7 +57,15 @@ print(f"VRAM: {torch.cuda.get_device_properties(0).total_memory/1e9:.1f} GB")
 
 ## Pipeline
 
-All cells run natively inside the isolated conda environment.
+All cells run natively inside the isolated conda environment (the kernel is
+already running inside `$ENV` after bootstrap).  
+
+**If you run these steps as scripts** (not notebook cells), wrap commands with
+`conda run -n $ENV`:
+```bash
+conda run -n $ENV python3 src/train.py
+conda run -n $ENV python3 src/quantize.py
+```
 
 ## Cell 1 — Load Training Data
 
