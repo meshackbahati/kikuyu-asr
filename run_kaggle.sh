@@ -48,6 +48,7 @@ def norm(t):
 
 texts = []
 ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
+ds = ds.remove_columns(["audio"])  # don't download/decode audio, we only need text
 for i, s in enumerate(ds):
     if s.get("transcription"):
         texts.append(norm(s["transcription"]))

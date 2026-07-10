@@ -131,6 +131,7 @@ from datasets import load_dataset
 print("Collecting transcripts...")
 all_texts = []
 ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
+ds = ds.remove_columns(["audio"])  # don't download/decode audio, we only need text
 for i, s in enumerate(ds):
     if s.get("transcription"):
         all_texts.append(normalize_text(s['transcription']))
