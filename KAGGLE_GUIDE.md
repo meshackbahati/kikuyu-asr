@@ -76,7 +76,7 @@ ENV = "kaggle_env"
 
 !conda create -n $ENV python=3.10 -y
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -n $ENV -c conda-forge transformers datasets accelerate -y
+!conda install -n $ENV -c conda-forge transformers 'datasets<5.0.0' accelerate -y
 !conda run -n $ENV pip install \
     peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 ```

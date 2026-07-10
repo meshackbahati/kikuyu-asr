@@ -37,16 +37,16 @@ ENV = "kaggle_env"
 
 # Core ML stack — install INSIDE $ENV using -n flag
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -n $ENV -c conda-forge transformers datasets accelerate -y
+!conda install -n $ENV -c conda-forge transformers 'datasets<5.0.0' accelerate -y
 
 # Pip-only packages — also inside $ENV
-!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas torchcodec
+!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 ```
 
 ### Cell B3 — Verify environment
 
 ```python
-import torch, transformers, datasets, bitsandbytes, kenlm, pyctcdecode, onnxruntime, torchcodec
+import torch, transformers, datasets, bitsandbytes, kenlm, pyctcdecode, onnxruntime
 print("All imports OK")
 print(f"PyTorch {torch.__version__}, CUDA: {torch.cuda.is_available()}")
 print(f"GPU: {torch.cuda.get_device_name(0)}")

@@ -57,12 +57,12 @@ conda install -n "${ENV_NAME}" -c pytorch -c nvidia -c conda-forge \
 
 echo "[install] Installing Hugging Face stack from conda-forge..."
 conda install -n "${ENV_NAME}" -c conda-forge \
-    transformers datasets accelerate -y
+    transformers 'datasets<5.0.0' accelerate -y
 
 # ---- Step 5: Install pip-only packages INSIDE the env ----
 echo "[install] Installing pip-only packages inside ${ENV_NAME}..."
 conda run -n "${ENV_NAME}" pip install \
-    peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas torchcodec
+    peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
 
 # ---- Step 6: Verify ----
 echo ""
