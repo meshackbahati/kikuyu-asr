@@ -40,19 +40,31 @@ step_build_lm() {
 
     # Write Python script to a file to avoid bash quoting issues with regex
     cat > /tmp/_build_lm.py << 'PYEOF'
-from datasets import load_dataset
-import re
+import os, re
+from huggingface_hub import login, HfFileSystem
+from pyarrow.parquet import ParquetFile
+
+if token := os.environ.get("HF_TOKEN"):
+    login(token=token)
 
 def norm(t):
     return re.sub(r"[.,?!;:\"(){}[\]]", "", t.lower()).strip()
 
 texts = []
-ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
-ds = ds.remove_columns(["audio"])  # don't download/decode audio, we only need text
-for i, s in enumerate(ds):
-    if s.get("transcription"):
-        texts.append(norm(s["transcription"]))
-    if (i+1) % 5000 == 0: print(f"  {i+1}")
+fs = HfFileSystem()
+parquet_files = sorted(fs.glob("datasets/Anv-ke/kikuyu/train/**/*.parquet"))
+print(f"Found {len(parquet_files)} parquet files")
+for i, parquet_path in enumerate(parquet_files):
+    with fs.open(parquet_path) as f:
+        pf = ParquetFile(f)
+        for batch in pf.iter_batches(batch_size=4096, columns=["transcription"]):
+            for t in batch["transcription"]:
+                t = t.as_py()
+                if t:
+                    texts.append(norm(t))
+    if (i+1) % 20 == 0:
+        print(f"  [{i+1}/{len(parquet_files)}] {len(texts)} texts")
+print(f"Total: {len(texts)} texts from {len(parquet_files)} files")
 
 with open("all_kikuyu_transcripts.txt", "w") as f:
     for t in texts: f.write(t + "\n")

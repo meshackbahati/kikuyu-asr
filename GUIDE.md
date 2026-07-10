@@ -123,23 +123,41 @@ def normalize_text(text):
 
 ## Cell 3 — Build KenLM Language Model
 
-For best LM coverage, collect all transcripts from the training split:
+For best LM coverage, collect all transcripts from the training split.
+We read just the `transcription` column from the raw parquet files using
+`HfFileSystem` + pyarrow — no audio WAV data is downloaded or decoded.
 
 ```python
-from datasets import load_dataset
+import os, re
+from huggingface_hub import login, HfFileSystem
+from pyarrow.parquet import ParquetFile
 
-print("Collecting transcripts...")
-all_texts = []
-ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
-ds = ds.remove_columns(["audio"])  # don't download/decode audio, we only need text
-for i, s in enumerate(ds):
-    if s.get("transcription"):
-        all_texts.append(normalize_text(s['transcription']))
-    if (i+1) % 5000 == 0:
-        print(f"  {i+1} transcripts")
+if token := os.environ.get("HF_TOKEN"):
+    login(token=token)
+
+def normalize_text(text):
+    text = re.sub(r'[.,?!;:\"(){}[\]]', '', text.lower())
+    text = re.sub(r'\s+', ' ', text).strip()
+    return text
+
+texts = []
+fs = HfFileSystem()
+parquet_files = sorted(fs.glob("datasets/Anv-ke/kikuyu/train/**/*.parquet"))
+print(f"Found {len(parquet_files)} parquet files")
+for i, parquet_path in enumerate(parquet_files):
+    with fs.open(parquet_path) as f:
+        pf = ParquetFile(f)
+        for batch in pf.iter_batches(batch_size=4096, columns=["transcription"]):
+            for t in batch["transcription"]:
+                t = t.as_py()
+                if t:
+                    texts.append(normalize_text(t))
+    if (i+1) % 20 == 0:
+        print(f"  [{i+1}/{len(parquet_files)}] {len(texts)} texts")
+print(f"Total: {len(texts)} texts from {len(parquet_files)} files")
 
 with open("all_kikuyu_transcripts.txt", "w", encoding="utf-8") as f:
-    for t in all_texts:
+    for t in texts:
         f.write(t + "\n")
 
 loanwords = ["school","teacher","computer","hospital","market","phone",
