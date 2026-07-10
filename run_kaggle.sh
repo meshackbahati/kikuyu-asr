@@ -50,7 +50,7 @@ texts = []
 ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
 ds = ds.cast_column("audio", Audio(sampling_rate=16000))
 for i, s in enumerate(ds):
-    texts.append(norm(s["text"]))
+    texts.append(norm(s["transcription"]))
     if (i+1) % 5000 == 0: print(f"  {i+1}")
 
 with open("all_kikuyu_transcripts.txt", "w") as f:

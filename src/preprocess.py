@@ -14,7 +14,7 @@ def normalize_text(text):
 
 def prepare_dataset(batch, processor):
     audio = batch["audio"]
-    text = normalize_text(batch["text"])
+    text = normalize_text(batch["transcription"])
 
     inputs = processor(
         audio["array"],

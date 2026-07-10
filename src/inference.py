@@ -58,7 +58,7 @@ def run_inference(args):
         logits = sess.run(None, ort_inputs)[0]
 
         text = decoder.decode(logits.squeeze())
-        predictions.append({"id": sample["id"], "text": text})
+        predictions.append({"id": sample["filename"], "text": text})
 
     df = pd.DataFrame(predictions)
     df.to_csv(args.output, index=False)

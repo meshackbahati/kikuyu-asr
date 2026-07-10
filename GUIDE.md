@@ -106,7 +106,7 @@ train_dataset = train_dataset.cast_column("audio", Audio(sampling_rate=16000))
 
 for i, s in enumerate(train_dataset):
     if i >= 3: break
-    print(f"[{i}] {s['text']}")
+    print(f"[{i}] {s['transcription']}")
 ```
 
 ## Cell 2 — Text Normalization
@@ -133,7 +133,7 @@ all_texts = []
 ds = load_dataset("Anv-ke/kikuyu", split="train", streaming=True)
 ds = ds.cast_column("audio", Audio(sampling_rate=16000))
 for i, s in enumerate(ds):
-    all_texts.append(normalize_text(s['text']))
+    all_texts.append(normalize_text(s['transcription']))
     if (i+1) % 5000 == 0:
         print(f"  {i+1} transcripts")
 
@@ -202,7 +202,7 @@ print("Augmentation ready")
 ```python
 def prepare_dataset(batch):
     audio = batch["audio"]
-    text = normalize_text(batch["text"])
+    text = normalize_text(batch["transcription"])
     inputs = processor(audio["array"], sampling_rate=audio["sampling_rate"],
                        text=text, return_tensors="pt")
     batch["input_values"] = inputs.input_values.squeeze()
@@ -314,7 +314,7 @@ eval_dataset = load_dataset("Anv-ke/kikuyu", split="validation", streaming=True)
 eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
 for i, s in enumerate(eval_dataset):
     if i >= 3: break
-    print(f"[{i}] {s['text']}")
+    print(f"[{i}] {s['transcription']}")
 ```
 
 ## Cell 14 — Run Inference with Multiple Decoding Configs
@@ -351,7 +351,7 @@ for cfg in configs:
         if cfg.get("post"):
             text = " ".join(w for w in text.split() if len(w) >= 3)
 
-        preds.append({"id": s["id"], "text": text})
+        preds.append({"id": s["filename"], "text": text})
         if (i+1) % 200 == 0:
             print(f"  {i+1}/{len(eval_dataset)}")
 

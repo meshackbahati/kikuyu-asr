@@ -163,7 +163,7 @@ dataset = dataset.cast_column("audio", Audio(sampling_rate=16000))
 ```python
 from itertools import islice
 for sample in islice(dataset, 10):
-    print(sample["text"])
+    print(sample["transcription"])
 ```
 
 ---
