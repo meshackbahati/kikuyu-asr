@@ -98,7 +98,7 @@ multiple restarts or an infinite restart loop.
   !pip install transformers accelerate peft bitsandbytes audiomentations soundfile
   !pip install 'datasets>=3.0.0,<4.0.0' --force-reinstall
   !pip uninstall torchcodec -y 2>/dev/null
-  !apt-get install -y kenlm 2>/dev/null || echo "lmplz needs separate install"
+  !pip install https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -3
   !pip install pyctcdecode onnx onnxruntime pandas
   ```
   (No conda isolation needed on Colab — it works with plain pip in most cases.)
@@ -328,9 +328,9 @@ does not match your PyTorch's CUDA version.
 
 **Cause**: kenlm requires C++ compilation and Boost libraries.
 
-**Fix**: Install via conda-forge (no compilation):
+**Fix**: Install via conda-forge/label/kenlm_dev (includes Python bindings + lmplz binary):
 ```python
-!conda install -c conda-forge kenlm -y
+!conda install -c conda-forge/label/kenlm_dev kenlm -y
 ```
 Or use the pip wheel with a pre-installed compiler:
 ```python

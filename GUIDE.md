@@ -37,7 +37,8 @@ ENV = "kaggle_env"
 
 # Core ML stack — install INSIDE $ENV using -n flag
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate kenlm -y
+!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
+!conda install -n $ENV -c conda-forge/label/kenlm_dev kenlm -y
 
 # Pip-only packages — also inside $ENV
 !conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas

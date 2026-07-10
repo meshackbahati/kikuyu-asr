@@ -76,9 +76,10 @@ ENV = "kaggle_env"
 
 !conda create -n $ENV python=3.10 -y
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate kenlm -y
+!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
+!conda install -n $ENV -c conda-forge/label/kenlm_dev kenlm -y
 !conda run -n $ENV pip install \
-    peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+    peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas
 ```
 
 ### Step 3 — Set Hugging Face token (gated dataset)
@@ -170,7 +171,7 @@ condacolab failures, and package-specific fixes.
 | `condacolab.install()` causes kernel restart | **Expected** — run all cells from top after restart |
 | `conda: command not found` | `eval "$(/usr/local/conda/bin/conda shell.bash hook)"` |
 | `bitsandbytes` import fails | Check GPU is enabled; verify CUDA with `torch.cuda.is_available()` |
-| `lmplz: command not found` | Install kenlm via conda (`conda install -n $ENV -c conda-forge kenlm`), then `lmplz` will be on PATH inside the env |
+| `lmplz: command not found` | Install kenlm from `conda-forge/label/kenlm_dev`: `conda install -n $ENV -c conda-forge/label/kenlm_dev kenlm` |
 | Out of disk | `conda clean -a -y` |
 | `pyctcdecode` numpy conflict | `pip install numpy==1.26.4` before pyctcdecode |
 | `onnxruntime` install fails | `pip install onnxruntime==1.17.1` |

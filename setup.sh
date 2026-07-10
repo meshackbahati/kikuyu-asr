@@ -57,7 +57,10 @@ conda install -n "${ENV_NAME}" -c pytorch -c nvidia -c conda-forge \
 
 echo "[install] Installing Hugging Face stack from conda-forge..."
 conda install -n "${ENV_NAME}" -c conda-forge \
-    transformers 'datasets>=3.0.0,<4.0.0' accelerate kenlm -y
+    transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
+
+echo "[install] Installing kenlm (with lmplz binary)..."
+conda install -n "${ENV_NAME}" -c conda-forge/label/kenlm_dev kenlm -y
 
 # ---- Step 5: Install pip-only packages INSIDE the env ----
 echo "[install] Installing pip-only packages inside ${ENV_NAME}..."
