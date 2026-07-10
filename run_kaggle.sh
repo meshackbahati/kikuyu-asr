@@ -44,7 +44,7 @@ from datasets import load_dataset, Audio
 import re
 
 def norm(t):
-    return re.sub(r"[.,?!;:\"()\[\]{}]", "", t.lower()).strip()
+    return re.sub(r"[.,?!;:\"(){}[\]]", "", t.lower()).strip()
 
 texts = []
 for config in ("scripted", "unscripted"):
