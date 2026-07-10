@@ -37,10 +37,10 @@ ENV = "kaggle_env"
 
 # Core ML stack — install INSIDE $ENV using -n flag
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
+!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate kenlm -y
 
 # Pip-only packages — also inside $ENV
-!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+!conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas
 
 # Force datasets <4 (conda may skip downgrade in existing envs)
 !conda run -n $ENV pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
@@ -167,7 +167,7 @@ with open("all_kikuyu_transcripts.txt", "a", encoding="utf-8") as f:
         f.write(w + "\n")
 
 print("Building 3-gram LM...")
-!python3 -m kenlm.lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
+!lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
 print("Done — kikuyu_3gram.arpa ready")
 ```
 

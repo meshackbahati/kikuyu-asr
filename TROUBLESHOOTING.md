@@ -98,7 +98,8 @@ multiple restarts or an infinite restart loop.
   !pip install transformers accelerate peft bitsandbytes audiomentations soundfile
   !pip install 'datasets>=3.0.0,<4.0.0' --force-reinstall
   !pip uninstall torchcodec -y 2>/dev/null
-  !pip install kenlm pyctcdecode onnx onnxruntime pandas
+  !apt-get install -y kenlm 2>/dev/null || echo "lmplz needs separate install"
+  !pip install pyctcdecode onnx onnxruntime pandas
   ```
   (No conda isolation needed on Colab — it works with plain pip in most cases.)
 

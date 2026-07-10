@@ -76,7 +76,7 @@ PYEOF
              shule pesa maji chakula barabara; do
         echo "$w" >> all_kikuyu_transcripts.txt
     done
-    ${CONDA_CMD} python3 -m kenlm.lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
+    ${CONDA_CMD} lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
     ok "Language model saved to kikuyu_3gram.arpa"
 }
 

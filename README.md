@@ -75,8 +75,8 @@ import condacolab; condacolab.install()
 ENV = "kaggle_env"               # change to any name you prefer
 !conda create -n $ENV python=3.10 -y
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
-!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
-!conda run -n $ENV pip install peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas
+!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate kenlm -y
+!conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas
 !conda run -n $ENV pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
 !conda run -n $ENV pip uninstall torchcodec -y 2>/dev/null; echo "torchcodec cleaned"
 # Set your HF token (get one at https://huggingface.co/settings/tokens):
