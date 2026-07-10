@@ -37,24 +37,28 @@ check_env() {
 # ---- Steps ----
 step_build_lm() {
     info "Building KenLM 3-gram language model..."
-    ${CONDA_CMD} python3 -c "
+
+    # Write Python script to a file to avoid bash quoting issues with regex
+    cat > /tmp/_build_lm.py << 'PYEOF'
 from datasets import load_dataset, Audio
 import re
 
 def norm(t):
-    return re.sub(r'[.,?!;:\"\(\)\[\]{}]', '', t.lower()).strip()
+    return re.sub(r"[.,?!;:\"()\[\]{}]", "", t.lower()).strip()
 
 texts = []
-for config in ('scripted', 'unscripted'):
-    ds = load_dataset('Anv-ke/kikuyu', config, split='train', streaming=True)
-    ds = ds.cast_column('audio', Audio(sampling_rate=16000))
+for config in ("scripted", "unscripted"):
+    ds = load_dataset("Anv-ke/kikuyu", config, split="train", streaming=True)
+    ds = ds.cast_column("audio", Audio(sampling_rate=16000))
     for i, s in enumerate(ds):
-        texts.append(norm(s['text']))
-        if (i+1) % 5000 == 0: print(f'  [{config}] {i+1}')
+        texts.append(norm(s["text"]))
+        if (i+1) % 5000 == 0: print(f"  [{config}] {i+1}")
 
-with open('all_kikuyu_transcripts.txt', 'w') as f:
-    for t in texts: f.write(t + '\n')
-"
+with open("all_kikuyu_transcripts.txt", "w") as f:
+    for t in texts: f.write(t + "\n")
+PYEOF
+    ${CONDA_CMD} python3 /tmp/_build_lm.py
+    rm -f /tmp/_build_lm.py
     # Append loanwords
     for w in school teacher computer hospital market phone money water food road \
              shule pesa maji chakula barabara; do
