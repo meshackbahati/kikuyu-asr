@@ -51,8 +51,8 @@ else
 fi
 
 # ---- Step 4: Install core ML stack via conda-forge ----
-echo "[install] Installing PyTorch + CUDA 11.8 from conda-forge..."
-conda install -n "${ENV_NAME}" -c conda-forge \
+echo "[install] Installing PyTorch + CUDA 11.8..."
+conda install -n "${ENV_NAME}" -c pytorch -c nvidia -c conda-forge \
     pytorch torchvision torchaudio pytorch-cuda=11.8 -y
 
 echo "[install] Installing Hugging Face stack from conda-forge..."

@@ -30,7 +30,7 @@ import condacolab
 condacolab.check()  # verify conda is active
 
 # Core ML stack from conda-forge (binary-compatible, no version conflicts)
-!conda install -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
 !conda install -c conda-forge transformers datasets accelerate -y
 
 # Pip-only packages — still inside isolated conda, not Kaggle global

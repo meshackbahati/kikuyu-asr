@@ -71,7 +71,7 @@ condacolab.install()
 
 ```python
 !conda create -n kaggle_env python=3.10 -y
-!conda install -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
 !conda install -c conda-forge transformers datasets accelerate -y
 !source activate kaggle_env && pip install \
     peft bitsandbytes audiomentations kenlm pyctcdecode onnx onnxruntime pandas

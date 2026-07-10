@@ -69,11 +69,11 @@ pretrained model). If internet is restricted:
 
 - Retry with verbose output:
   ```python
-  !conda install -v -c conda-forge pytorch torchaudio pytorch-cuda=11.8 -y
+  !conda install -v -c pytorch -c nvidia -c conda-forge pytorch torchaudio pytorch-cuda=11.8 -y
   ```
 - Use a different conda channel:
   ```python
-  !conda install -c pytorch -c nvidia pytorch torchaudio pytorch-cuda=11.8 -y
+  !conda install -c pytorch -c nvidia -c conda-forge pytorch torchaudio pytorch-cuda=11.8 -y
   ```
 - If the environment is already partially created, resume with:
   ```python
@@ -269,7 +269,7 @@ without CUDA.
   ```
   Should be 11.8 or 12.x. If not, reinstall PyTorch with the correct CUDA:
   ```python
-  !conda install -c conda-forge pytorch torchaudio pytorch-cuda=11.8 -y
+  !conda install -c pytorch -c nvidia -c conda-forge pytorch torchaudio pytorch-cuda=11.8 -y
   ```
 
 ### Symptom: CUDA out of memory during training
