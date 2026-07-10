@@ -526,6 +526,6 @@ print(f"Logits last dim: {logits.shape[-1]}")
 ---
 
 > **Still stuck?** Open an issue at
-> [github.com/anomalyco/kikuyu-asr/issues](https://github.com/anomalyco/kikuyu-asr/issues)
+> [github.com/meshackbahati/kikuyu-asr/issues](https://github.com/meshackbahati/kikuyu-asr/issues)
 > with the full error trace and your environment details (Kaggle/Colab, GPU type,
 > Python version).
