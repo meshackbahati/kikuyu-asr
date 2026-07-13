@@ -182,11 +182,11 @@ from bitsandbytes import BitsAndBytesConfig
 bnb_config = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4")
 
 model = AutoModelForCTC.from_pretrained(
-    "facebook/mms-300m-1024",
+    "facebook/mms-300m",
     quantization_config=bnb_config,
     ignore_mismatched_sizes=True,
 )
-processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
+processor = AutoProcessor.from_pretrained("facebook/mms-300m")
 model = prepare_model_for_kbit_training(model)
 print("Model loaded in 4-bit")
 ```
@@ -344,7 +344,7 @@ from pyctcdecode import build_ctcdecoder
 import pandas as pd
 
 sess = ort.InferenceSession("mms_kikuyu_int8.onnx", providers=["CPUExecutionProvider"])
-processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
+processor = AutoProcessor.from_pretrained("facebook/mms-300m")
 
 configs = [
     {"alpha": 0.6, "beta": 1.0, "name": "balanced"},

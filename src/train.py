@@ -17,7 +17,7 @@ from transformers import (
     Trainer,
 )
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from bitsandbytes import BitsAndBytesConfig
+from transformers import BitsAndBytesConfig
 from datasets import load_dataset, Audio
 
 from preprocess import normalize_text, prepare_dataset
@@ -30,7 +30,7 @@ def load_model():
     )
 
     model = AutoModelForCTC.from_pretrained(
-        "facebook/mms-300m-1024",
+        "facebook/mms-300m",
         quantization_config=bnb_config,
         ignore_mismatched_sizes=True,
     )
@@ -79,7 +79,7 @@ def train():
     args = parser.parse_args()
 
     model = load_model()
-    processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
+    processor = AutoProcessor.from_pretrained("facebook/mms-300m")
     dataset = load_data(processor, streaming=args.streaming, max_samples=args.max_samples)
 
     training_args = TrainingArguments(

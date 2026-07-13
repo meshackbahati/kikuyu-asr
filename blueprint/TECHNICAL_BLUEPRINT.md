@@ -196,7 +196,7 @@ def normalize_text(text):
 
 ### 4.1 Base Model Selection: Meta AI MMS-300M-1024
 
-The selected base model is `facebook/mms-300m-1024`, a 300-million-parameter wav2vec2-based architecture pre-trained on over **1,100 languages** as part of Meta AI's Massively Multilingual Speech project.
+The selected base model is `facebook/mms-300m`, a 300-million-parameter wav2vec2-based architecture pre-trained on over **1,100 languages** as part of Meta AI's Massively Multilingual Speech project.
 
 **Key properties of MMS-300M-1024:**
 
@@ -302,12 +302,12 @@ bnb_config = BitsAndBytesConfig(
 )
 
 model = AutoModelForCTC.from_pretrained(
-    "facebook/mms-300m-1024",
+    "facebook/mms-300m",
     quantization_config=bnb_config,
     ignore_mismatched_sizes=True
 )
 
-processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
+processor = AutoProcessor.from_pretrained("facebook/mms-300m")
 
 # Prepare model for k-bit training (freezes base model, casts LayerNorm to FP32)
 model = prepare_model_for_kbit_training(model)

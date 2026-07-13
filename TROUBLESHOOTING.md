@@ -416,7 +416,7 @@ The processor's CTC blank label id may not match the model's expectation.
 
 **Fix**: Ensure you are using the same processor that matches the model:
 ```python
-processor = AutoProcessor.from_pretrained("facebook/mms-300m-1024")
+processor = AutoProcessor.from_pretrained("facebook/mms-300m")
 ```
 Verify labels are in range `[0, vocab_size-1]`.
 
@@ -431,7 +431,7 @@ Verify labels are in range `[0, vocab_size-1]`.
 **Fix**: Merge the LoRA weights or export the base model without PEFT wrappers:
 ```python
 from peft import PeftModel
-base = AutoModelForCTC.from_pretrained("facebook/mms-300m-1024")
+base = AutoModelForCTC.from_pretrained("facebook/mms-300m")
 model = PeftModel.from_pretrained(base, "./mms-kikuyu/checkpoint-500")
 model = model.merge_and_unload()  # merge LoRA into base weights
 model.eval()

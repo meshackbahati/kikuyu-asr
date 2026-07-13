@@ -19,7 +19,7 @@ flowchart LR
 
 | Component | Detail |
 |-----------|--------|
-| **Base Model** | `facebook/mms-300m-1024` (300M params, wav2vec2 CTC) |
+| **Base Model** | `facebook/mms-300m` (300M params, wav2vec2 CTC) |
 | **Fine-Tuning** | QLoRA (4-bit NF4, LoRA rank 64) |
 | **Training Data** | 754 h Kikuyu (183 h read + 571 h spontaneous) |
 | **Augmentation** | Speed perturbation, additive noise, clipping distortion, SpecAugment |
