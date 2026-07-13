@@ -1,9 +1,9 @@
-# Kikuyu ASR — Kaggle Training Guide
+# Kikuyu ASR — Notebook Environment Guide
 
-> **Isolated Environment Fix** — Using Miniconda to bypass Kaggle's broken global
-> dependency environment. Every package is installed inside a pristine conda env
-> so PyPI version conflicts, numpy binary incompatibilities, and CUDA mismatch
-> issues are eliminated entirely.
+> **Isolated Environment Fix** — Using Miniconda to bypass notebook platforms'
+> broken global dependency environments. Every package is installed inside a pristine
+> conda env so PyPI version conflicts, numpy binary incompatibilities, and CUDA
+> mismatch issues are eliminated entirely.
 
 ---
 
@@ -40,7 +40,7 @@ environment is never touched.
 
 ## 2. Notebook Settings
 
-Before running, configure your Kaggle notebook:
+Before running, configure your notebook platform:
 
 | Setting | Value |
 |---------|-------|
@@ -75,7 +75,7 @@ Set `ENV` at the top of the cell — change the string to whatever name you pref
 ENV = "kaggle_env"
 
 !conda create -n $ENV python=3.10 -y
-!conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
 !conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
 !conda install -n $ENV -c conda-forge/label/kenlm_dev kenlm -y
 !conda run -n $ENV pip install \
@@ -139,7 +139,7 @@ ENV = "kaggle_env"
 conda create -n $ENV python=3.10
     │
     ▼
-conda install -n $ENV -c conda-forge pytorch+cuda114 transformers datasets accelerate
+conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
     │  (pre-compiled, no ABI conflicts)
     ▼
 conda run -n $ENV pip install peft bitsandbytes audiomentations ...

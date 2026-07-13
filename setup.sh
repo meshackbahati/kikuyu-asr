@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================
-# setup.sh — Bootstrap isolated Conda environment for Kaggle/Colab
+# setup.sh — Bootstrap isolated Conda environment for notebook platforms
 #
 # Creates a pristine Python 3.10 environment with all ML deps
 # installed via conda-forge (binary-compatible, no version conflicts).
@@ -53,7 +53,7 @@ fi
 # ---- Step 4: Install core ML stack via conda-forge ----
 echo "[install] Installing PyTorch + CUDA 11.8..."
 conda install -n "${ENV_NAME}" -c pytorch -c nvidia -c conda-forge \
-    pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+    'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
 
 echo "[install] Installing Hugging Face stack from conda-forge..."
 conda install -n "${ENV_NAME}" -c conda-forge \
@@ -69,7 +69,6 @@ conda run -n "${ENV_NAME}" pip install \
 
 # ---- Step 5b: Force datasets <4 and install soundfile ----
 conda run -n "${ENV_NAME}" pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
-conda run -n "${ENV_NAME}" pip uninstall torchcodec -y 2>/dev/null || true
 
 # ---- Step 6: Verify ----
 echo ""

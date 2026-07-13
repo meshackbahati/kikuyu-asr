@@ -69,11 +69,11 @@ pretrained model). If internet is restricted:
 
 - Retry with verbose output:
   ```python
-  !conda install -v -c pytorch -c nvidia -c conda-forge pytorch torchaudio pytorch-cuda=11.8 -y
+  !conda install -v -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchaudio pytorch-cuda=11.8 -y
   ```
 - Use a different conda channel:
   ```python
-  !conda install -c pytorch -c nvidia -c conda-forge pytorch torchaudio pytorch-cuda=11.8 -y
+  !conda install -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchaudio pytorch-cuda=11.8 -y
   ```
 - If the environment is already partially created, resume with:
   ```python
@@ -97,7 +97,6 @@ multiple restarts or an infinite restart loop.
   ```python
   !pip install transformers accelerate peft bitsandbytes audiomentations soundfile
   !pip install 'datasets>=3.0.0,<4.0.0' --force-reinstall
-  !pip uninstall torchcodec -y 2>/dev/null
   !pip install https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -3
   !pip install pyctcdecode onnx onnxruntime pandas
   ```
@@ -265,11 +264,11 @@ without CUDA.
 - **Colab**: Runtime → Change runtime type → **T4 GPU** or **V100**.
 - Verify CUDA version:
   ```python
-  !source activate kaggle_env && python3 -c "import torch; print(torch.version.cuda)"
+  !conda run -n kaggle_env python3 -c "import torch; print(torch.version.cuda)"
   ```
   Should be 11.8 or 12.x. If not, reinstall PyTorch with the correct CUDA:
   ```python
-  !conda install -c pytorch -c nvidia -c conda-forge pytorch torchaudio pytorch-cuda=11.8 -y
+  !conda install -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchaudio pytorch-cuda=11.8 -y
   ```
 
 ### Symptom: CUDA out of memory during training
@@ -303,12 +302,12 @@ does not match your PyTorch's CUDA version.
 - Ensure PyTorch sees CUDA first (see above).
 - Reinstall bitsandbytes matching your CUDA version:
   ```python
-  !source activate kaggle_env && pip uninstall bitsandbytes -y
-  !source activate kaggle_env && pip install bitsandbytes --no-binary bitsandbytes
+  !conda run -n kaggle_env pip uninstall bitsandbytes -y
+  !conda run -n kaggle_env pip install bitsandbytes --no-binary bitsandbytes
   ```
 - If using CUDA 12.x, install from source or use a pre-release:
   ```python
-  !source activate kaggle_env && pip install bitsandbytes>=0.43.0
+  !conda run -n kaggle_env pip install bitsandbytes>=0.43.0
   ```
 
 ---
@@ -332,11 +331,6 @@ does not match your PyTorch's CUDA version.
 ```python
 !conda install -c conda-forge/label/kenlm_dev kenlm -y
 ```
-Or use the pip wheel with a pre-installed compiler:
-```python
-!apt-get update && apt-get install -y libboost-all-dev cmake
-!pip install kenlm
-```
 
 ### Symptom: `pip install pyctcdecode` downgrades numpy
 
@@ -345,8 +339,8 @@ with Kaggle's pinned numpy.
 
 **Fix**: Pin numpy before installing:
 ```python
-!source activate kaggle_env && pip install numpy==1.26.4
-!source activate kaggle_env && pip install pyctcdecode
+!conda run -n kaggle_env pip install numpy==1.26.4
+!conda run -n kaggle_env pip install pyctcdecode
 ```
 
 ### Symptom: `onnxruntime` import fails with `OSError: cannot load library`
@@ -355,7 +349,7 @@ with Kaggle's pinned numpy.
 
 **Fix**: Pin to a known-good version:
 ```python
-!source activate kaggle_env && pip install onnxruntime==1.17.1
+!conda run -n kaggle_env pip install onnxruntime==1.17.1
 ```
 
 ### Symptom: `audiomentations` fails to install or import
@@ -365,8 +359,8 @@ may conflict with the installed numpy.
 
 **Fix**:
 ```python
-!source activate kaggle_env && pip install numpy==1.26.4
-!source activate kaggle_env && pip install audiomentations
+!conda run -n kaggle_env pip install numpy==1.26.4
+!conda run -n kaggle_env pip install audiomentations
 ```
 
 ---

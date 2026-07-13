@@ -292,7 +292,7 @@ The base MMS model is loaded with NF4 (Normal Float 4-bit) quantization via `bit
 ```python
 from transformers import AutoModelForCTC, AutoProcessor
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from bitsandbytes import BitsAndBytesConfig
+from transformers import BitsAndBytesConfig
 import torch
 
 # Load model in 4-bit quantization
@@ -363,7 +363,7 @@ def prepare_dataset(batch):
     audio = batch["audio"]
     
     # Normalize text
-    text = normalize_text(batch["text"])
+    text = normalize_text(batch["transcription"])
     
     # Process audio through the feature extractor
     inputs = processor(
@@ -519,7 +519,7 @@ The LM training corpus is constructed by merging **all Kikuyu training transcrip
 # Extract all transcripts
 all_transcripts = []
 for batch in train_dataset:
-    normalized = normalize_text(batch["text"])
+    normalized = normalize_text(batch["transcription"])
     all_transcripts.append(normalized)
 
 # Write to file
@@ -634,7 +634,7 @@ for sample in test_dataset:
     text = decoder.decode(logits.squeeze().cpu().numpy())
     
     predictions.append({
-        "id": sample["id"],
+        "id": sample["filename"],
         "text": text
     })
 

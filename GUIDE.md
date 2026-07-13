@@ -1,6 +1,6 @@
 # Kikuyu ASR — Full Pipeline Guide
 
-Copy-paste each cell into a Kaggle notebook with a T4 GPU. Run top to bottom.
+Copy-paste each cell into a notebook with a T4 GPU. Run top to bottom.
 
 ---
 
@@ -36,7 +36,7 @@ ENV = "kaggle_env"
 !conda create -n $ENV python=3.10 -y
 
 # Core ML stack — install INSIDE $ENV using -n flag
-!conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
 !conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
 !conda install -n $ENV -c conda-forge/label/kenlm_dev kenlm -y
 
@@ -45,7 +45,6 @@ ENV = "kaggle_env"
 
 # Force datasets <4 (conda may skip downgrade in existing envs)
 !conda run -n $ENV pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
-!conda run -n $ENV pip uninstall torchcodec -y 2>/dev/null; echo "torchcodec cleaned"
 ```
 
 ### Cell B3 — Verify environment
@@ -175,9 +174,7 @@ print("Done — kikuyu_3gram.arpa ready")
 ## Cell 4 — Load Model (QLoRA 4-bit)
 
 ```python
-from transformers import AutoModelForCTC, AutoProcessor
-from peft import prepare_model_for_kbit_training
-from bitsandbytes import BitsAndBytesConfig
+from transformers import AutoModelForCTC, AutoProcessor, BitsAndBytesConfig
 
 bnb_config = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4")
 

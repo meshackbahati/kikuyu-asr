@@ -53,7 +53,7 @@ kikuyu-asr/
 ├── setup.sh                # Isolated conda environment bootstrap script
 ├── run_kaggle.sh           # Isolated execution wrapper for all pipeline steps
 ├── requirements.txt        # Python dependencies
-├── KAGGLE_GUIDE.md           # Kaggle-specific isolated environment guide
+├── NOTEBOOK_GUIDE.md           # Notebook platform guide (Kaggle, Colab, etc.)
 ├── TROUBLESHOOTING.md        # Common errors and fixes for all platforms
 ├── README.md
 └── ROADMAP.md
@@ -61,11 +61,11 @@ kikuyu-asr/
 
 ---
 
-## Kaggle Training (Isolated Environment)
+## Notebook Environment Setup (Isolated Environment)
 
-Kaggle's global Python packages are pinned and cause version conflicts.
+Kaggle's and Colab's global Python packages are pinned and cause version conflicts.
 The entire pipeline runs inside a **pristine Miniconda environment** bootstrapped
-via `condacolab`. See [`KAGGLE_GUIDE.md`](KAGGLE_GUIDE.md) for full instructions.
+via `condacolab`. See [`NOTEBOOK_GUIDE.md`](NOTEBOOK_GUIDE.md) for full instructions.
 
 **Quick start — Notebook:**
 ```python
@@ -74,12 +74,11 @@ import condacolab; condacolab.install()
 # kernel restarts, then:
 ENV = "kaggle_env"               # change to any name you prefer
 !conda create -n $ENV python=3.10 -y
-!conda install -n $ENV -c pytorch -c nvidia -c conda-forge pytorch torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
 !conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
 !conda install -n $ENV -c conda-forge/label/kenlm_dev kenlm -y
 !conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas
 !conda run -n $ENV pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
-!conda run -n $ENV pip uninstall torchcodec -y 2>/dev/null; echo "torchcodec cleaned"
 # Set your HF token (get one at https://huggingface.co/settings/tokens):
 import os; os.environ["HF_TOKEN"] = "hf_your_token_here"
 ```
