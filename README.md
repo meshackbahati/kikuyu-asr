@@ -90,7 +90,7 @@ bash setup.sh                     # one-time env creation
 bash run_pipeline.sh all            # full pipeline
 ```
 
-## Local / Non-Kaggle
+## Local Setup
 
 ### 1. Install Dependencies
 
