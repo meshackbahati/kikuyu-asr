@@ -11,8 +11,8 @@
 # ==============================================================
 set -euo pipefail
 
-ENV_NAME="${KAGGLE_ENV_NAME:-kaggle_env}"
-PYTHON_VERSION="${KAGGLE_PYTHON_VERSION:-3.10}"
+ENV_NAME="${ASR_ENV_NAME:-asr_env}"
+PYTHON_VERSION="${ASR_PYTHON_VERSION:-3.10}"
 
 echo "=== Kikuyu ASR — Isolated Environment Setup ==="
 echo "Environment: ${ENV_NAME}"

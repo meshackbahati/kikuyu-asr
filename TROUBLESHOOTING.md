@@ -208,7 +208,7 @@ Then verify: `!conda --version`
 
 ## 5. Conda Environment Issues
 
-### Symptom: `conda create -n kaggle_env` fails with disk quota exceeded
+### Symptom: `conda create -n asr_env` fails with disk quota exceeded
 
 **Cause**: Kaggle provides ~20 GB of writable disk. The conda environment +
 cached packages can exceed this.
@@ -229,14 +229,14 @@ cached packages can exceed this.
   !du -sh /usr/local/conda/
   ```
 
-### Symptom: `source activate kaggle_env` fails (`activate: No such file`)
+### Symptom: `source activate asr_env` fails (`activate: No such file`)
 
 **Cause**: The conda environment was created but `source activate` is not available
 in the shell.
 
-**Fix**: Use `conda run -n kaggle_env` instead:
+**Fix**: Use `conda run -n asr_env` instead:
 ```python
-!conda run -n kaggle_env python3 -c "import torch; print(torch.__version__)"
+!conda run -n asr_env python3 -c "import torch; print(torch.__version__)"
 ```
 
 ### Symptom: Conda create hangs at `Solving environment`
@@ -246,7 +246,7 @@ in the shell.
 **Fix**: Use `libmamba` solver (much faster):
 ```python
 !conda install -n base conda-libmamba-solver -y
-!conda create -n kaggle_env python=3.10 --solver=libmamba -y
+!conda create -n asr_env python=3.10 --solver=libmamba -y
 ```
 
 ---
@@ -264,7 +264,7 @@ without CUDA.
 - **Colab**: Runtime → Change runtime type → **T4 GPU** or **V100**.
 - Verify CUDA version:
   ```python
-  !conda run -n kaggle_env python3 -c "import torch; print(torch.version.cuda)"
+  !conda run -n asr_env python3 -c "import torch; print(torch.version.cuda)"
   ```
   Should be 11.8 or 12.x. If not, reinstall PyTorch with the correct CUDA:
   ```python
@@ -302,12 +302,12 @@ does not match your PyTorch's CUDA version.
 - Ensure PyTorch sees CUDA first (see above).
 - Reinstall bitsandbytes matching your CUDA version:
   ```python
-  !conda run -n kaggle_env pip uninstall bitsandbytes -y
-  !conda run -n kaggle_env pip install bitsandbytes --no-binary bitsandbytes
+  !conda run -n asr_env pip uninstall bitsandbytes -y
+  !conda run -n asr_env pip install bitsandbytes --no-binary bitsandbytes
   ```
 - If using CUDA 12.x, install from source or use a pre-release:
   ```python
-  !conda run -n kaggle_env pip install bitsandbytes>=0.43.0
+  !conda run -n asr_env pip install bitsandbytes>=0.43.0
   ```
 
 ---
@@ -339,8 +339,8 @@ with Kaggle's pinned numpy.
 
 **Fix**: Pin numpy before installing:
 ```python
-!conda run -n kaggle_env pip install numpy==1.26.4
-!conda run -n kaggle_env pip install pyctcdecode
+!conda run -n asr_env pip install numpy==1.26.4
+!conda run -n asr_env pip install pyctcdecode
 ```
 
 ### Symptom: `onnxruntime` import fails with `OSError: cannot load library`
@@ -349,7 +349,7 @@ with Kaggle's pinned numpy.
 
 **Fix**: Pin to a known-good version:
 ```python
-!conda run -n kaggle_env pip install onnxruntime==1.17.1
+!conda run -n asr_env pip install onnxruntime==1.17.1
 ```
 
 ### Symptom: `audiomentations` fails to install or import
@@ -359,8 +359,8 @@ may conflict with the installed numpy.
 
 **Fix**:
 ```python
-!conda run -n kaggle_env pip install numpy==1.26.4
-!conda run -n kaggle_env pip install audiomentations
+!conda run -n asr_env pip install numpy==1.26.4
+!conda run -n asr_env pip install audiomentations
 ```
 
 ---

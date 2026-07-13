@@ -29,8 +29,8 @@ After restart, the kernel is running inside Miniconda, isolated from Kaggle's gl
 import condacolab
 condacolab.check()  # verify conda is active
 
-# Choose your environment name — change "kaggle_env" to anything you like
-ENV = "kaggle_env"
+# Choose your environment name — change "asr_env" to anything you like
+ENV = "asr_env"
 
 # Create clean environment with Python 3.10
 !conda create -n $ENV python=3.10 -y

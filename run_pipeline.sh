@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # ==============================================================
-# run_kaggle.sh — Isolated execution wrapper for Kaggle/Colab
+# run_pipeline.sh — Isolated execution wrapper for notebook platforms
 #
 # All training, export, and inference commands are wrapped with
-# `conda run -n kaggle_env` to prevent leaking into the broken
+# `conda run -n $ENV_NAME` to prevent leaking into the broken
 # global pip environment.
 #
 # Usage:
-#   bash run_kaggle.sh train          # run training
-#   bash run_kaggle.sh export         # ONNX export + quantize
-#   bash run_kaggle.sh inference      # run inference
-#   bash run_kaggle.sh all            # full pipeline
+#   bash run_pipeline.sh train          # run training
+#   bash run_pipeline.sh export         # ONNX export + quantize
+#   bash run_pipeline.sh inference      # run inference
+#   bash run_pipeline.sh all            # full pipeline
 # ==============================================================
 set -euo pipefail
 
-ENV_NAME="${KAGGLE_ENV_NAME:-kaggle_env}"
+ENV_NAME="${ASR_ENV_NAME:-asr_env}"
 CONDA_CMD="conda run -n ${ENV_NAME}"
 
 # ---- Color helpers ----
@@ -155,7 +155,7 @@ case "${1:-help}" in
         step_summary
         ;;
     help|--help|-h)
-        echo "Usage: bash run_kaggle.sh <command>"
+        echo "Usage: bash run_pipeline.sh <command>"
         echo ""
         echo "Commands:"
         echo "  lm|build_lm    Build KenLM 3-gram language model"
@@ -167,7 +167,7 @@ case "${1:-help}" in
         ;;
     *)
         echo "Unknown command: $1"
-        echo "Usage: bash run_kaggle.sh {train|export|inference|all}"
+        echo "Usage: bash run_pipeline.sh {train|export|inference|all}"
         exit 1
         ;;
 esac

@@ -72,7 +72,7 @@ condacolab.install()
 Set `ENV` at the top of the cell — change the string to whatever name you prefer:
 
 ```python
-ENV = "kaggle_env"
+ENV = "asr_env"
 
 !conda create -n $ENV python=3.10 -y
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
@@ -116,12 +116,12 @@ For bash-based execution (e.g., Kaggle bash cells, CI, or local runs with conda)
 bash setup.sh
 
 # 2. Run individual steps
-bash run_kaggle.sh train
-bash run_kaggle.sh export
-bash run_kaggle.sh inference
+bash run_pipeline.sh train
+bash run_pipeline.sh export
+bash run_pipeline.sh inference
 
 # 3. Or run everything
-bash run_kaggle.sh all
+bash run_pipeline.sh all
 ```
 
 ---
@@ -135,7 +135,7 @@ condacolab.install()
 Downloads Miniconda → installs to /usr/local/conda/
     │
     ▼
-ENV = "kaggle_env"
+ENV = "asr_env"
 conda create -n $ENV python=3.10
     │
     ▼

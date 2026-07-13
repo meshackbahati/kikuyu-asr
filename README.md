@@ -1,6 +1,6 @@
 # Kikuyu ASR — Automatic Speech Recognition for Kikuyu (Gikuyu)
 
-Fine-tunes Meta AI's **MMS-300M-1024** on 754 hours of Kikuyu speech using **QLoRA**, integrates a **KenLM 3-gram** language model for beam search rescoring, and targets edge deployment via **ONNX + INT8 quantization**. Designed to run on consumer GPUs (16 GB VRAM).
+Fine-tunes Meta AI's **MMS-300M** on 754 hours of Kikuyu speech using **QLoRA**, integrates a **KenLM 3-gram** language model for beam search rescoring, and targets edge deployment via **ONNX + INT8 quantization**. Designed to run on consumer GPUs (16 GB VRAM).
 
 ---
 
@@ -8,7 +8,7 @@ Fine-tunes Meta AI's **MMS-300M-1024** on 754 hours of Kikuyu speech using **QLo
 
 ```mermaid
 flowchart LR
-    A["Audio In<br/>(16 kHz mono)"] --> B["MMS-300M-1024<br/>wav2vec2 CTC"]
+    A["Audio In<br/>(16 kHz mono)"] --> B["MMS-300M<br/>wav2vec2 CTC"]
     B --> C["Beam Search<br/>+ KenLM 3-gram"]
     C --> D["Text Out<br/>(Kikuyu)"]
     B -.-> E["QLoRA<br/>(rank 64)"]
@@ -51,7 +51,7 @@ kikuyu-asr/
 │   ├── kaggle_training_template.ipynb  # Master template with isolated env bootstrap
 │   └── asr_pipeline.ipynb              # End-to-end pipeline notebook
 ├── setup.sh                # Isolated conda environment bootstrap script
-├── run_kaggle.sh           # Isolated execution wrapper for all pipeline steps
+├── run_pipeline.sh           # Isolated execution wrapper for all pipeline steps
 ├── requirements.txt        # Python dependencies
 ├── NOTEBOOK_GUIDE.md           # Notebook platform guide (Kaggle, Colab, etc.)
 ├── TROUBLESHOOTING.md        # Common errors and fixes for all platforms
@@ -72,7 +72,7 @@ via `condacolab`. See [`NOTEBOOK_GUIDE.md`](NOTEBOOK_GUIDE.md) for full instruct
 !pip install -q condacolab
 import condacolab; condacolab.install()
 # kernel restarts, then:
-ENV = "kaggle_env"               # change to any name you prefer
+ENV = "asr_env"               # change to any name you prefer
 !conda create -n $ENV python=3.10 -y
 !conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
 !conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
@@ -85,9 +85,9 @@ import os; os.environ["HF_TOKEN"] = "hf_your_token_here"
 
 **Quick start — Bash:**
 ```bash
-export KAGGLE_ENV_NAME=my_env     # optional, defaults to "kaggle_env"
+export ASR_ENV_NAME=my_env      # optional, defaults to "asr_env"
 bash setup.sh                     # one-time env creation
-bash run_kaggle.sh all            # full pipeline
+bash run_pipeline.sh all            # full pipeline
 ```
 
 ## Local / Non-Kaggle
