@@ -91,6 +91,16 @@ Then run lmplz at `/tmp/kenlm/build/bin/lmplz`.
 !conda run -n asr_env pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118 --force-reinstall -q
 ```
 
+### `RuntimeError: operator torchvision::nms does not exist`
+
+**Cause**: torchvision from conda doesn't match PyTorch from pip — different builds, incompatible operators.
+
+**Fix**: Reinstall torchvision from the same pip index as PyTorch:
+```python
+!conda run -n asr_env pip install torchvision --index-url https://download.pytorch.org/whl/cu118 --force-reinstall -q
+```
+All three (`torch`, `torchvision`, `torchaudio`) must come from the same pip index.
+
 ### CUDA out of memory during training
 
 **Fixes**:
