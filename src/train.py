@@ -9,19 +9,77 @@ Usage:
 
 import argparse
 import os
-from huggingface_hub import login
+import json
+import tempfile
+from huggingface_hub import login, hf_hub_download
 import torch
 from transformers import (
     AutoModelForCTC,
-    AutoProcessor,
+    AutoFeatureExtractor,
+    Wav2Vec2CTCTokenizer,
+    Wav2Vec2Processor,
     TrainingArguments,
     Trainer,
 )
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+from peft import LoraConfig, get_peft_model
 from transformers import BitsAndBytesConfig
 from datasets import load_dataset, Audio
 
 from preprocess import normalize_text, prepare_dataset
+
+
+def build_processor():
+    """Build Wav2Vec2Processor from MMS vocab + feature extractor config.
+
+    facebook/mms-300m has no tokenizer files — it's a pretraining checkpoint.
+    We download the vocab from facebook/mms-1b-all and build the tokenizer
+    and processor manually.
+    """
+    feature_extractor = AutoFeatureExtractor.from_pretrained("facebook/mms-300m")
+
+    # Download vocab from facebook/mms-1b-all
+    vocab_path = hf_hub_download("facebook/mms-1b-all", "vocabs/eng.txt")
+
+    # Parse vocab: each line is "token count"
+    vocab_dict = {}
+    with open(vocab_path, "r", encoding="utf-8") as f:
+        for line in f:
+            parts = line.strip().split()
+            if len(parts) == 2:
+                token, count = parts
+                vocab_dict[token] = int(count)
+            elif len(parts) == 1:
+                vocab_dict[parts[0]] = 0
+
+    # Wav2Vec2CTCTokenizer expects {token: id} — assign sequential ids
+    # keeping "|" (blank) at index 0
+    vocab_list = sorted(vocab_dict.keys(), key=lambda t: vocab_dict[t], reverse=True)
+    if "|" in vocab_list:
+        vocab_list.remove("|")
+    vocab_list = ["|"] + vocab_list  # blank token first
+    vocab = {token: idx for idx, token in enumerate(vocab_list)}
+
+    # Write temp vocab.json for the tokenizer
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(vocab, f)
+        tmp_vocab_path = f.name
+
+    tokenizer = Wav2Vec2CTCTokenizer(
+        vocab_file=tmp_vocab_path,
+        unk_token="|",
+        pad_token="|",
+        word_delimiter_token="|",
+    )
+
+    os.unlink(tmp_vocab_path)
+
+    processor = Wav2Vec2Processor(
+        feature_extractor=feature_extractor,
+        tokenizer=tokenizer,
+    )
+
+    print(f"Processor built: vocab_size={len(vocab)}, feature_extractor=speech")
+    return processor
 
 
 def load_model():
@@ -91,7 +149,7 @@ def train():
     args = parser.parse_args()
 
     model = load_model()
-    processor = AutoProcessor.from_pretrained("facebook/mms-300m")
+    processor = build_processor()
     dataset = load_data(processor, streaming=args.streaming, max_samples=args.max_samples)
 
     training_args = TrainingArguments(

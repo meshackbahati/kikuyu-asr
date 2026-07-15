@@ -13,9 +13,35 @@ import torch
 import onnxruntime as ort
 import numpy as np
 import time
-from transformers import AutoModelForCTC, AutoProcessor
+from transformers import AutoModelForCTC, AutoFeatureExtractor, Wav2Vec2CTCTokenizer, Wav2Vec2Processor
 from peft import PeftModel
 from onnxruntime.quantization import quantize_dynamic, QuantType
+import json, tempfile
+from huggingface_hub import hf_hub_download
+
+
+def build_processor(model_dir="facebook/mms-300m"):
+    feature_extractor = AutoFeatureExtractor.from_pretrained(model_dir)
+    vocab_path = hf_hub_download("facebook/mms-1b-all", "vocabs/eng.txt")
+    vocab_dict = {}
+    with open(vocab_path, "r", encoding="utf-8") as f:
+        for line in f:
+            parts = line.strip().split()
+            if len(parts) == 2:
+                vocab_dict[parts[0]] = int(parts[1])
+            elif len(parts) == 1:
+                vocab_dict[parts[0]] = 0
+    vocab_list = sorted(vocab_dict.keys(), key=lambda t: vocab_dict[t], reverse=True)
+    if "|" in vocab_list:
+        vocab_list.remove("|")
+    vocab_list = ["|"] + vocab_list
+    vocab = {token: idx for idx, token in enumerate(vocab_list)}
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(vocab, f)
+        tmp = f.name
+    tokenizer = Wav2Vec2CTCTokenizer(tmp, unk_token="|", pad_token="|", word_delimiter_token="|")
+    os.unlink(tmp)
+    return Wav2Vec2Processor(feature_extractor=feature_extractor, tokenizer=tokenizer)
 
 
 def find_checkpoint(checkpoint_dir="./mms-kikuyu"):
@@ -121,5 +147,5 @@ if __name__ == "__main__":
     quantize("mms_kikuyu.onnx")
     benchmark("mms_kikuyu_int8.onnx")
     if not args.skip_verify:
-        processor = AutoProcessor.from_pretrained("facebook/mms-300m")
+        processor = build_processor("facebook/mms-300m")
         verify_onnx("mms_kikuyu_int8.onnx", processor)
