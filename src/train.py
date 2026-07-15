@@ -172,10 +172,18 @@ def load_data(processor, streaming=True, max_samples=None):
         lambda b: prepare_dataset(b, processor),
         remove_columns=dataset.column_names,
     )
+
+    # PEFT wraps model with **kwargs — Trainer won't auto-drop columns.
+    # Force-remove input_ids if it leaked in during mapping.
+    if "input_ids" in dataset.column_names:
+        dataset = dataset.remove_columns("input_ids")
+
     return dataset
 
 
 def train():
+    os.environ["OMP_NUM_THREADS"] = "1"
+
     if token := os.environ.get("HF_TOKEN"):
         login(token=token)
     parser = argparse.ArgumentParser()
@@ -213,6 +221,7 @@ def train():
         weight_decay=0.01,
         dataloader_num_workers=0,
         report_to="none",
+        remove_unused_columns=False,
     )
 
     trainer = Trainer(
