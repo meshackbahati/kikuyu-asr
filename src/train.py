@@ -115,6 +115,20 @@ def build_processor():
 
 
 def load_model():
+    from transformers.models.wav2vec2.modeling_wav2vec2 import Wav2Vec2ForCTC
+
+    # Save the original forward method
+    _original_forward = Wav2Vec2ForCTC.forward
+
+    def _safe_forward(self, *args, **kwargs):
+        """Strip kwargs that Wav2Vec2ForCTC doesn't accept."""
+        ALLOWED = {"input_values", "labels", "attention_mask",
+                   "output_attentions", "output_hidden_states", "return_dict"}
+        kwargs = {k: v for k, v in kwargs.items() if k in ALLOWED}
+        return _original_forward(self, *args, **kwargs)
+
+    Wav2Vec2ForCTC.forward = _safe_forward
+
     bnb_config = BitsAndBytesConfig(
         load_in_4bit=True,
         bnb_4bit_quant_type="nf4",
@@ -126,8 +140,6 @@ def load_model():
         ignore_mismatched_sizes=True,
     )
 
-    # Skip prepare_model_for_kbit_training — Wav2Vec2ForCTC doesn't
-    # expose get_input_embeddings() since it works on raw audio waveforms.
     model.gradient_checkpointing_enable()
     model.config.use_cache = False
 
