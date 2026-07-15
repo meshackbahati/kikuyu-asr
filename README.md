@@ -41,11 +41,9 @@ kikuyu-asr/
 │   ├── quantize.py         # ONNX export + INT8 quantization
 │   ├── preprocess.py       # Text normalization + audio preprocessing
 │   └── augment.py          # Data augmentation pipeline
-├── data/
-│   ├── all_kikuyu_transcripts.txt   # Training transcripts (26 MB, LFS)
-│   └── kikuyu_3gram.arpa            # KenLM 3-gram model (137 MB, LFS)
 ├── lm/
-│   ├── build_lm.sh         # KenLM build script
+│   ├── build_lm.py         # KenLM build script
+|   ├── build_lm.sh
 │   └── loanwords.txt       # Code-switching loanword list
 ├── configs/
 │   ├── lora_config.yaml    # LoRA hyperparameters
