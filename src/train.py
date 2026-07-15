@@ -13,7 +13,8 @@ from huggingface_hub import login
 import torch
 from transformers import (
     AutoModelForCTC,
-    AutoProcessor,
+    AutoTokenizer,
+    AutoFeatureExtractor,
     TrainingArguments,
     Trainer,
 )
@@ -52,7 +53,7 @@ def load_model():
     return model
 
 
-def load_data(processor, streaming=True, max_samples=None):
+def load_data(feature_extractor, tokenizer, streaming=True, max_samples=None):
     dataset = load_dataset("Anv-ke/kikuyu", split="train", streaming=streaming)
 
     if max_samples is not None:
@@ -64,7 +65,7 @@ def load_data(processor, streaming=True, max_samples=None):
         dataset = dataset.shuffle(buffer_size=1000, seed=42)
 
     dataset = dataset.map(
-        lambda b: prepare_dataset(b, processor),
+        lambda b: prepare_dataset(b, feature_extractor, tokenizer),
         remove_columns=dataset.column_names,
     )
     return dataset
@@ -88,8 +89,9 @@ def train():
     args = parser.parse_args()
 
     model = load_model()
-    processor = AutoProcessor.from_pretrained("facebook/mms-300m")
-    dataset = load_data(processor, streaming=args.streaming, max_samples=args.max_samples)
+    feature_extractor = AutoFeatureExtractor.from_pretrained("facebook/mms-300m")
+    tokenizer = AutoTokenizer.from_pretrained("facebook/mms-300m")
+    dataset = load_data(feature_extractor, tokenizer, streaming=args.streaming, max_samples=args.max_samples)
 
     training_args = TrainingArguments(
         output_dir="./mms-kikuyu",
@@ -114,7 +116,7 @@ def train():
         model=model,
         args=training_args,
         train_dataset=dataset,
-        tokenizer=processor.tokenizer,
+        tokenizer=tokenizer,
     )
 
     trainer.train()
