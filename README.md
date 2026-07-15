@@ -51,7 +51,7 @@ kikuyu-asr/
 │   ├── lora_config.yaml    # LoRA hyperparameters
 │   └── training_args.yaml  # Training arguments
 ├── blueprint/
-│   └── blueprint.md        # Technical blueprint
+│   └── README.md           # Technical blueprint
 ├── notebooks/
 │   └── asr_pipeline.ipynb  # End-to-end pipeline notebook (Colab/Kaggle)
 ├── setup.sh                # Isolated conda environment bootstrap script

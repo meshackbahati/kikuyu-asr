@@ -37,7 +37,7 @@
 
 ## 1. Abstract
 
-This document presents a complete technical blueprint for building a Kikuyu (Gikuyu) Automatic Speech Recognition (ASR) system. The system is built upon Meta AI's Massively Multilingual Speech (MMS) model with 300 million parameters, fine-tuned using Quantized Low-Rank Adaptation (QLoRA) on 754 hours of Kikuyu speech data. The pipeline integrates a KenLM 3-gram language model for beam search rescoring and targets edge deployment through ONNX export and INT8 dynamic quantization. The system is designed to run on consumer GPUs (16 GB VRAM) and produce an ONNX model of approximately 350 MB suitable for edge deployment.
+This document presents a complete technical blueprint for building a Kikuyu (Gikuyu) Automatic Speech Recognition (ASR) system. The system is built upon Meta AI's Massively Multilingual Speech (MMS) model with 300 million parameters, fine-tuned using Quantized Low-Rank Adaptation (QLoRA) on 754 hours of Kikuyu speech data. The pipeline integrates a KenLM 3-gram language model for beam search rescoring and targets edge deployment through ONNX export and INT8 dynamic quantization. The system requires a T4 GPU with at least 32 GB system RAM and produces an ONNX model of approximately 350 MB suitable for edge deployment.
 
 ---
 
@@ -75,7 +75,7 @@ The system is designed to satisfy the following constraints:
 1. **Model Size**: Under 1 billion parameters.
 2. **Edge Deployment**: Inference on devices with 8 GB RAM or less.
 3. **Reproducibility**: All code open source under MIT license.
-4. **Hardware**: Training on consumer GPUs (T4, 16 GB VRAM).
+4. **Hardware**: T4 GPU with 32 GB system RAM minimum.
 
 ---
 
@@ -238,7 +238,7 @@ Rather than full fine-tuning (which would update all 300M parameters), we employ
 
 **Advantages of QLoRA for this task:**
 
-- **Memory efficiency**: 4-bit quantization reduces the model's memory footprint from ~1.2 GB (FP32) to ~150 MB (NF4), enabling training on Kaggle T4 GPUs with 16 GB VRAM.
+- **Memory efficiency**: 4-bit quantization reduces the model's memory footprint from ~1.2 GB (FP32) to ~150 MB (NF4), enabling training on T4 GPUs.
 - **Training speed**: Only the LoRA adapter parameters are updated during training (~5-10M parameters), reducing gradient computation and optimizer state.
 - **Comparable accuracy**: Research has shown that LoRA fine-tuning achieves WER comparable to full fine-tuning on ASR tasks when sufficient data is available.
 - **Rapid experimentation**: Smaller adapter checkpoints enable faster iteration over hyperparameters.
@@ -260,7 +260,7 @@ Rather than full fine-tuning (which would update all 300M parameters), we employ
 
 ### 5.1 Environment Setup
 
-Training is designed to run on Kaggle's free T4 GPU environment (16 GB VRAM, ~13 GB system RAM). The following Python packages are required:
+Training requires a T4 GPU with at least 32 GB system RAM. The DataLoader needs sufficient RAM for streaming audio decoding — 16 GB system RAM causes OOM kills during training. The following Python packages are required:
 
 ```
 transformers>=4.36.0
@@ -422,7 +422,7 @@ trainer.train()
 
 | Metric | Expected Value |
 |--------|---------------|
-| Training time | ~4 hours on Kaggle T4 |
+| Training time | ~4 hours on T4 (32 GB RAM) |
 | Training loss (final) | 0.1 - 0.3 (suggestion: typical range for CTC on large datasets) |
 | VRAM peak usage | ~12-14 GB |
 | Trainable parameters | ~5-10M (LoRA adapters only) |
@@ -799,9 +799,9 @@ label_inputs = processor.tokenizer(text, return_tensors="pt")
 
 ### 10.7 DataLoader OOM
 
-Streaming datasets with workers exhaust system RAM on Colab.
+Streaming datasets with workers exhaust system RAM. On Colab (16 GB RAM), DataLoader workers are killed by the OS. On machines with 32 GB RAM, training works with `dataloader_num_workers=0`.
 
-**Solution**: Set `dataloader_num_workers=0`.
+**Solution**: Set `dataloader_num_workers=0` and use at least 32 GB system RAM.
 
 ### 10.8 Streaming Dataset No `__len__`
 
