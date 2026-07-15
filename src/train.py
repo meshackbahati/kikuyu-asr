@@ -167,7 +167,7 @@ def train():
         save_total_limit=3,
         warmup_steps=500,
         weight_decay=0.01,
-        dataloader_num_workers=2,
+        dataloader_num_workers=0,
         report_to="none",
     )
 
