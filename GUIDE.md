@@ -35,16 +35,16 @@ ENV = "asr_env"
 # Create clean environment with Python 3.10
 !conda create -n $ENV python=3.10 -y
 
-# Core ML stack — install INSIDE $ENV using -n flag
-!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
+# PyTorch + CUDA (conda-forge — pre-compiled, no ABI conflicts)
+!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision pytorch-cuda=11.8 -y
+
+# Hugging Face stack
 !conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
-!conda install -n $ENV -c conda-forge/label/kenlm_dev kenlm -y
 
-# Pip-only packages — also inside $ENV
-!conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas
-
-# Force datasets <4 (conda may skip downgrade in existing envs)
-!conda run -n $ENV pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
+# Pip packages — pin numpy first, then kenlm from source
+!conda run -n $ENV pip install numpy==1.26.4
+!conda run -n $ENV pip install https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -5
+!conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile
 ```
 
 ### Cell B3 — Verify environment

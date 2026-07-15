@@ -71,13 +71,13 @@ via `condacolab`. See [`NOTEBOOK_GUIDE.md`](NOTEBOOK_GUIDE.md) for full instruct
 !pip install -q condacolab
 import condacolab; condacolab.install()
 # kernel restarts, then:
-ENV = "asr_env"               # change to any name you prefer
+ENV = "asr_env"
 !conda create -n $ENV python=3.10 -y
-!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
+!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision pytorch-cuda=11.8 -y
 !conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
-!conda install -n $ENV -c conda-forge/label/kenlm_dev kenlm -y
-!conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas
-!conda run -n $ENV pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
+!conda run -n $ENV pip install numpy==1.26.4
+!conda run -n $ENV pip install https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -5
+!conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile
 # Set your HF token (get one at https://huggingface.co/settings/tokens):
 import os; os.environ["HF_TOKEN"] = "hf_your_token_here"
 ```

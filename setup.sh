@@ -53,22 +53,19 @@ fi
 # ---- Step 4: Install core ML stack via conda-forge ----
 echo "[install] Installing PyTorch + CUDA 11.8..."
 conda install -n "${ENV_NAME}" -c pytorch -c nvidia -c conda-forge \
-    'pytorch>=2.6.0' torchvision torchaudio pytorch-cuda=11.8 -y
+    'pytorch>=2.6.0' torchvision pytorch-cuda=11.8 -y
 
 echo "[install] Installing Hugging Face stack from conda-forge..."
 conda install -n "${ENV_NAME}" -c conda-forge \
     transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
 
-echo "[install] Installing kenlm (with lmplz binary)..."
-conda install -n "${ENV_NAME}" -c conda-forge/label/kenlm_dev kenlm -y
-
 # ---- Step 5: Install pip-only packages INSIDE the env ----
 echo "[install] Installing pip-only packages inside ${ENV_NAME}..."
+conda run -n "${ENV_NAME}" pip install numpy==1.26.4
 conda run -n "${ENV_NAME}" pip install \
-    peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas
-
-# ---- Step 5b: Force datasets <4 and install soundfile ----
-conda run -n "${ENV_NAME}" pip install 'datasets>=3.0.0,<4.0.0' soundfile --force-reinstall -q
+    https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -5
+conda run -n "${ENV_NAME}" pip install \
+    peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile
 
 # ---- Step 6: Verify ----
 echo ""

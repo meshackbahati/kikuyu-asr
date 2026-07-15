@@ -327,9 +327,9 @@ does not match your PyTorch's CUDA version.
 
 **Cause**: kenlm requires C++ compilation and Boost libraries.
 
-**Fix**: Install via conda-forge/label/kenlm_dev (includes Python bindings + lmplz binary):
+**Fix**: Install from GitHub source (includes Python bindings + lmplz binary):
 ```python
-!conda install -c conda-forge/label/kenlm_dev kenlm -y
+!conda run -n $ENV pip install https://github.com/kpu/kenlm/archive/master.zip
 ```
 
 ### Symptom: `pip install pyctcdecode` downgrades numpy
