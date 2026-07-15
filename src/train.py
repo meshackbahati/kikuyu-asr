@@ -140,6 +140,10 @@ def load_model():
         ignore_mismatched_sizes=True,
     )
 
+    # MMS-300M config has vocab_size=32, but our tokenizer has more tokens.
+    # Resize the CTC head to match — called after processor is built.
+    # (handled in train() after build_processor)
+
     model.gradient_checkpointing_enable()
     model.config.use_cache = False
 
@@ -203,6 +207,12 @@ def train():
 
     model = load_model()
     processor = build_processor()
+
+    # Resize CTC head to match our tokenizer's vocab size
+    vocab_size = len(processor.tokenizer.get_vocab())
+    model.resize_token_embeddings(vocab_size)
+    print(f"Resized CTC head to vocab_size={vocab_size}")
+
     dataset = load_data(processor, streaming=args.streaming, max_samples=args.max_samples)
 
     training_args = TrainingArguments(
