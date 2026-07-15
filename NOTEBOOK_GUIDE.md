@@ -42,6 +42,22 @@ environment is never touched.
 
 Before running, configure your notebook platform:
 
+### Google Colab
+
+| Setting | Value |
+|---------|-------|
+| **Runtime** | T4 GPU (free) or A100 (Pro) |
+| **Internet** | On (default) |
+| **Language** | Python 3 |
+
+To set these: Runtime → Change runtime type → **T4 GPU**.
+
+> **Colab runtime limits**: Free tier disconnects after ~12h or idle timeout.
+> Training saves every 500 steps — resume with
+> `trainer.train(resume_from_checkpoint="./mms-kikuyu/checkpoint-500")`.
+
+### Kaggle
+
 | Setting | Value |
 |---------|-------|
 | **Accelerator** | GPU T4 x2 or GPU P100 |
@@ -55,7 +71,7 @@ To set these: open the notebook → Settings (right panel) → Accelerator → *
 
 ## 3. Quick Start (Notebook)
 
-Use the master template at `notebooks/kaggle_training_template.ipynb`.
+Use the master notebook at `notebooks/asr_pipeline.ipynb`.
 
 ### Step 1 — Bootstrap Conda
 
@@ -175,8 +191,12 @@ condacolab failures, and package-specific fixes.
 | Out of disk | `conda clean -a -y` |
 | `pyctcdecode` numpy conflict | `pip install numpy==1.26.4` before pyctcdecode |
 | `onnxruntime` install fails | `pip install onnxruntime==1.17.1` |
+| OOM during training | `--batch-size 4 --grad-accum 4` (see train.py --help) |
+| NaN loss | Reduce LR to 2e-5 or switch `fp16=False, bf16=True` |
+| DataLoader crash | Set `dataloader_num_workers=0` in TrainingArguments |
+| Colab disconnects mid-training | Resume from checkpoint (saves every 500 steps) |
 
 ---
 
-> **Golden Rule**: Never `pip install` outside the conda env on Kaggle. Always
+> **Golden Rule**: Never `pip install` outside the conda env. Always
 > use `conda run -n $ENV` to execute any pip or python command.

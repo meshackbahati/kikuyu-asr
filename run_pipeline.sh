@@ -82,13 +82,13 @@ PYEOF
 
 step_train() {
     info "Starting QLoRA training (~4 hours on T4)..."
-    ${CONDA_CMD} python3 src/train.py
+    ${CONDA_CMD} python3 src/train.py "${TRAIN_ARGS[@]:---batch-size 8 --grad-accum 2}"
     ok "Training complete — checkpoints in ./mms-kikuyu/"
 }
 
 step_export() {
     info "Exporting to ONNX and applying INT8 quantization..."
-    ${CONDA_CMD} python3 src/quantize.py
+    ${CONDA_CMD} python3 src/quantize.py --skip-verify
     ok "ONNX model: mms_kikuyu.onnx"
     ok "INT8 model: mms_kikuyu_int8.onnx"
 }

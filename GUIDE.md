@@ -238,18 +238,20 @@ from transformers import TrainingArguments
 
 training_args = TrainingArguments(
     output_dir="./mms-kikuyu",
-    per_device_train_batch_size=8,
-    gradient_accumulation_steps=2,
+    per_device_train_batch_size=8,   # reduce to 4 if OOM
+    gradient_accumulation_steps=2,   # increase to 4 if batch_size=4
     learning_rate=5e-5,
     fp16=True,
+    bf16=False,
     gradient_checkpointing=True,
+    max_grad_norm=1.0,
     num_train_epochs=2,
     logging_steps=50,
     save_steps=500,
     save_total_limit=3,
     warmup_steps=500,
     weight_decay=0.01,
-    dataloader_num_workers=4,
+    dataloader_num_workers=2,       # 2 for Colab stability
     report_to="none",
 )
 ```
@@ -269,10 +271,21 @@ trainer = Trainer(
 trainer.train()
 ```
 
-## Cell 10 — Export to ONNX
+## Cell 10 — Export to ONNX (merge LoRA first)
 
 ```python
-model = AutoModelForCTC.from_pretrained("./mms-kikuyu")
+from peft import PeftModel
+import glob
+
+# Find latest checkpoint
+checkpoints = sorted(glob.glob("./mms-kikuyu/checkpoint-*"))
+ckpt = checkpoints[-1] if checkpoints else "./mms-kikuyu"
+print(f"Using checkpoint: {ckpt}")
+
+# Load base + LoRA and merge
+base = AutoModelForCTC.from_pretrained("facebook/mms-300m")
+model = PeftModel.from_pretrained(base, ckpt)
+model = model.merge_and_unload()
 model.eval()
 
 dummy = torch.randn(1, 16000)
@@ -280,21 +293,27 @@ torch.onnx.export(
     model, dummy, "mms_kikuyu.onnx",
     input_names=["input_values"], output_names=["logits"],
     dynamic_axes={"input_values": {0:"batch",1:"sequence"}, "logits":{0:"batch",1:"sequence"}},
+    opset_version=17,
 )
 print("ONNX exported")
 ```
 
-## Cell 11 — INT8 Quantization
+## Cell 11 — INT8 Quantization + Verification
 
 ```python
 from onnxruntime.quantization import quantize_dynamic, QuantType
-import os
+import onnx
 
 quantize_dynamic("mms_kikuyu.onnx", "mms_kikuyu_int8.onnx", weight_type=QuantType.QUInt8)
 
-fp32 = os.path.getsize("mms_kikuyu.onnx") / 1e9
-int8 = os.path.getsize("mms_kikuyu_int8.onnx") / 1e9
-print(f"FP32: {fp32:.2f} GB → INT8: {int8:.2f} GB ({int8/fp32*100:.0f}%)")
+fp32 = os.path.getsize("mms_kikuyu.onnx") / 1e6
+int8 = os.path.getsize("mms_kikuyu_int8.onnx") / 1e6
+print(f"FP32: {fp32:.0f} MB -> INT8: {int8:.0f} MB ({int8/fp32*100:.0f}%)")
+
+# Validate ONNX model
+onnx_model = onnx.load("mms_kikuyu_int8.onnx")
+onnx.checker.check_model(onnx_model)
+print("ONNX validation passed")
 ```
 
 ## Cell 12 — Benchmark

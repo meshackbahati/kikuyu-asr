@@ -5,6 +5,7 @@ Usage:
     python src/inference.py                            # validation split (default)
     python src/inference.py --split test                # test split
     python src/inference.py --max-samples 50            # first 50 samples only
+    python src/inference.py --alpha 0.6 --beta 1.0      # custom LM weights
 """
 
 import argparse
@@ -44,11 +45,17 @@ def run_inference(args):
         eval_dataset = eval_dataset.take(args.max_samples)
     eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
 
+    # Detect ID column name — dataset may use "filename" or "id"
+    sample_first = next(iter(eval_dataset))
+    id_col = "filename" if "filename" in sample_first else "id" if "id" in sample_first else None
+
     predictions = []
-    for sample in eval_dataset:
+    all_samples = list(eval_dataset) if args.max_samples else eval_dataset
+    total = len(all_samples) if isinstance(all_samples, list) else "?"
+    for i, sample in enumerate(all_samples):
         inputs = processor(
             sample["audio"]["array"],
-            sampling_rate=16000,
+            sample["audio"]["sampling_rate"],
             return_tensors="pt",
         )
 
@@ -58,11 +65,15 @@ def run_inference(args):
         logits = sess.run(None, ort_inputs)[0]
 
         text = decoder.decode(logits.squeeze())
-        predictions.append({"id": sample["filename"], "text": text})
+        sample_id = sample[id_col] if id_col else str(i)
+        predictions.append({"id": sample_id, "text": text})
+
+        if (i + 1) % 200 == 0:
+            print(f"  {i+1}/{total} processed")
 
     df = pd.DataFrame(predictions)
     df.to_csv(args.output, index=False)
-    print(f"Saved predictions to {args.output}")
+    print(f"Saved {len(predictions)} predictions to {args.output}")
 
 
 def main():

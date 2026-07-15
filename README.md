@@ -48,8 +48,7 @@ kikuyu-asr/
 │   └── training_args.yaml  # Training arguments
 ├── reports/                # Benchmarking and technical reports
 ├── notebooks/
-│   ├── kaggle_training_template.ipynb  # Master template with isolated env bootstrap
-│   └── asr_pipeline.ipynb              # End-to-end pipeline notebook
+│   └── asr_pipeline.ipynb              # End-to-end pipeline notebook (Colab/Kaggle)
 ├── setup.sh                # Isolated conda environment bootstrap script
 ├── run_pipeline.sh           # Isolated execution wrapper for all pipeline steps
 ├── requirements.txt        # Python dependencies

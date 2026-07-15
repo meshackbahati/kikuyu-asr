@@ -4,6 +4,7 @@ QLoRA fine-tuning of MMS-300M for Kikuyu ASR.
 Usage:
     python src/train.py                                # full training set
     python src/train.py --max-samples 500               # first 500 samples only
+    python src/train.py --batch-size 4                  # smaller batch for low VRAM
 """
 
 import argparse
@@ -76,6 +77,14 @@ def train():
     parser.add_argument("--max-samples", type=int, default=None,
                         help="Limit to first N samples (useful for testing)")
     parser.add_argument("--streaming", action="store_true", default=True)
+    parser.add_argument("--batch-size", type=int, default=8,
+                        help="Per-device batch size (reduce to 4 if OOM)")
+    parser.add_argument("--grad-accum", type=int, default=2,
+                        help="Gradient accumulation steps")
+    parser.add_argument("--epochs", type=int, default=2,
+                        help="Number of training epochs")
+    parser.add_argument("--lr", type=float, default=5e-5,
+                        help="Learning rate")
     args = parser.parse_args()
 
     model = load_model()
@@ -84,18 +93,20 @@ def train():
 
     training_args = TrainingArguments(
         output_dir="./mms-kikuyu",
-        per_device_train_batch_size=8,
-        gradient_accumulation_steps=2,
-        learning_rate=5e-5,
+        per_device_train_batch_size=args.batch_size,
+        gradient_accumulation_steps=args.grad_accum,
+        learning_rate=args.lr,
         fp16=True,
+        bf16=False,
         gradient_checkpointing=True,
-        num_train_epochs=2,
+        max_grad_norm=1.0,
+        num_train_epochs=args.epochs,
         logging_steps=50,
         save_steps=500,
         save_total_limit=3,
         warmup_steps=500,
         weight_decay=0.01,
-        dataloader_num_workers=4,
+        dataloader_num_workers=2,
         report_to="none",
     )
 

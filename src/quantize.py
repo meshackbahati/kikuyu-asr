@@ -1,13 +1,48 @@
 """
 Export fine-tuned model to ONNX and apply INT8 dynamic quantization.
+
+Usage:
+    python src/quantize.py                                    # auto-detect checkpoint
+    python src/quantize.py --checkpoint ./mms-kikuyu/checkpoint-500
 """
 
+import argparse
+import os
+import glob
 import torch
 import onnxruntime as ort
 import numpy as np
 import time
-from transformers import AutoModelForCTC
+from transformers import AutoModelForCTC, AutoProcessor
+from peft import PeftModel
 from onnxruntime.quantization import quantize_dynamic, QuantType
+
+
+def find_checkpoint(checkpoint_dir="./mms-kikuyu"):
+    if os.path.isdir(checkpoint_dir) and not any(
+        f.startswith("checkpoint-") for f in os.listdir(checkpoint_dir)
+        if os.path.isdir(os.path.join(checkpoint_dir, f))
+    ):
+        # directory is the saved model directly (no checkpoints subdirs)
+        return checkpoint_dir
+    checkpoints = sorted(glob.glob(os.path.join(checkpoint_dir, "checkpoint-*")))
+    if not checkpoints:
+        return checkpoint_dir
+    return checkpoints[-1]
+
+
+def load_merged_model(checkpoint_dir="./mms-300m"):
+    checkpoint_path = find_checkpoint(checkpoint_dir)
+    print(f"Loading base model from facebook/mms-300m...")
+    base_model = AutoModelForCTC.from_pretrained("facebook/mms-300m")
+
+    print(f"Loading LoRA adapters from {checkpoint_path}...")
+    model = PeftModel.from_pretrained(base_model, checkpoint_path)
+
+    print("Merging LoRA weights into base model...")
+    model = model.merge_and_unload()
+    model.eval()
+    return model
 
 
 def export_to_onnx(model, output_path="mms_kikuyu.onnx"):
@@ -20,14 +55,18 @@ def export_to_onnx(model, output_path="mms_kikuyu.onnx"):
         output_names=["logits"],
         dynamic_axes={
             "input_values": {0: "batch", 1: "sequence"},
+            "logits": {0: "batch", 1: "sequence"},
         },
+        opset_version=17,
     )
     print(f"Exported to {output_path}")
 
 
 def quantize(input_path, output_path="mms_kikuyu_int8.onnx"):
     quantize_dynamic(input_path, output_path, weight_type=QuantType.QUInt8)
-    print(f"Quantized model saved to {output_path}")
+    size_fp32 = os.path.getsize(input_path) / 1e6
+    size_int8 = os.path.getsize(output_path) / 1e6
+    print(f"Quantized: {size_fp32:.0f} MB -> {size_int8:.0f} MB ({size_int8/size_fp32*100:.0f}%)")
 
 
 def benchmark(model_path, num_iterations=100):
@@ -44,12 +83,43 @@ def benchmark(model_path, num_iterations=100):
         latencies.append((time.perf_counter() - start) * 1000)
 
     avg_ms = np.mean(latencies)
-    print(f"Average inference time: {avg_ms:.2f} ms")
+    p95_ms = np.percentile(latencies, 95)
+    print(f"Latency: avg {avg_ms:.1f}ms | p95 {p95_ms:.1f}ms")
     return avg_ms
 
 
+def verify_onnx(onnx_path, processor):
+    import onnx
+    model = onnx.load(onnx_path)
+    onnx.checker.check_model(model)
+    print("ONNX model validation passed")
+
+    # Compare ONNX output against PyTorch reference
+    base = AutoModelForCTC.from_pretrained("facebook/mms-300m")
+    base.eval()
+    dummy = torch.randn(1, 16000)
+    with torch.no_grad():
+        ref = base(dummy).logits.numpy()
+
+    sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
+    ort_out = sess.run(None, {"input_values": dummy.numpy()})[0]
+
+    print(f"Shape match: {ref.shape == ort_out.shape} (ref={ref.shape}, onnx={ort_out.shape})")
+    print(f"Max diff: {np.abs(ref - ort_out).max():.6f}")
+
+
 if __name__ == "__main__":
-    model = AutoModelForCTC.from_pretrained("./mms-kikuyu")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--checkpoint", default="./mms-kikuyu",
+                        help="Path to checkpoint directory or final saved model")
+    parser.add_argument("--skip-verify", action="store_true",
+                        help="Skip ONNX verification step")
+    args = parser.parse_args()
+
+    model = load_merged_model(args.checkpoint)
     export_to_onnx(model)
     quantize("mms_kikuyu.onnx")
     benchmark("mms_kikuyu_int8.onnx")
+    if not args.skip_verify:
+        processor = AutoProcessor.from_pretrained("facebook/mms-300m")
+        verify_onnx("mms_kikuyu_int8.onnx", processor)
