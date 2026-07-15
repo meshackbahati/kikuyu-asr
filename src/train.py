@@ -142,8 +142,8 @@ def train():
                         help="Per-device batch size (reduce to 4 if OOM)")
     parser.add_argument("--grad-accum", type=int, default=2,
                         help="Gradient accumulation steps")
-    parser.add_argument("--epochs", type=int, default=2,
-                        help="Number of training epochs")
+    parser.add_argument("--max-steps", type=int, default=5000,
+                        help="Max training steps (streaming datasets have no __len__)")
     parser.add_argument("--lr", type=float, default=5e-5,
                         help="Learning rate")
     args = parser.parse_args()
@@ -161,7 +161,7 @@ def train():
         bf16=False,
         gradient_checkpointing=True,
         max_grad_norm=1.0,
-        num_train_epochs=args.epochs,
+        max_steps=args.max_steps,
         logging_steps=50,
         save_steps=500,
         save_total_limit=3,
@@ -175,7 +175,7 @@ def train():
         model=model,
         args=training_args,
         train_dataset=dataset,
-        tokenizer=processor.tokenizer,
+        processing_class=processor.tokenizer,
     )
 
     trainer.train()
