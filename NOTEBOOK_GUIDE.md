@@ -85,18 +85,19 @@ condacolab.install()
 
 ### Step 2 — Create Environment
 
-Set `ENV` at the top of the cell — change the string to whatever name you prefer:
-
 ```python
-ENV = "asr_env"
+!conda create -n asr_env python=3.10 -y
 
-!conda create -n $ENV python=3.10 -y
-!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision pytorch-cuda=11.8 -y
-!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
-!conda run -n $ENV pip install numpy==1.26.4
-!conda run -n $ENV pip install https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -5
-!conda run -n $ENV pip install \
-    peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile
+# PyTorch with CUDA (pip — conda solver picks CPU build)
+!conda run -n asr_env pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118 -q
+
+# Hugging Face stack
+!conda install -n asr_env -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
+
+# Pip packages
+!conda run -n asr_env pip install numpy==1.26.4
+!conda run -n asr_env pip install https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -5
+!conda run -n asr_env pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile
 ```
 
 ### Step 3 — Set Hugging Face token (gated dataset)
@@ -114,12 +115,10 @@ automatically. Set it once per session and you're done.
 
 ### Step 4 — Run Pipeline
 
-Every training/export/inference command is wrapped with `conda run -n $ENV`:
-
 ```python
-!conda run -n $ENV python3 src/train.py
-!conda run -n $ENV python3 src/quantize.py
-!conda run -n $ENV python3 src/inference.py --output predictions.csv
+!conda run -n asr_env python3 src/train.py --batch-size 8 --grad-accum 2 --epochs 2
+!conda run -n asr_env python3 src/quantize.py
+!conda run -n asr_env python3 src/inference.py --alpha 0.6 --beta 1.0 --output predictions.csv
 ```
 
 ---
@@ -185,19 +184,17 @@ condacolab failures, and package-specific fixes.
 
 | Symptom | Likely fix |
 |---------|------------|
-| `condacolab.install()` causes kernel restart | **Expected** — run all cells from top after restart |
-| `conda: command not found` | `eval "$(/usr/local/conda/bin/conda shell.bash hook)"` |
-| `bitsandbytes` import fails | Check GPU is enabled; verify CUDA with `torch.cuda.is_available()` |
-| `lmplz: command not found` | Reinstall kenlm: `conda run -n $ENV pip install https://github.com/kpu/kenlm/archive/master.zip` |
-| Out of disk | `conda clean -a -y` |
-| `pyctcdecode` numpy conflict | `pip install numpy==1.26.4` before pyctcdecode |
-| `onnxruntime` install fails | `pip install onnxruntime==1.17.1` |
-| OOM during training | `--batch-size 4 --grad-accum 4` (see train.py --help) |
-| NaN loss | Reduce LR to 2e-5 or switch `fp16=False, bf16=True` |
-| DataLoader crash | Set `dataloader_num_workers=0` in TrainingArguments |
+| `condacolab.install()` restarts | **Expected** — run all cells from top after restart |
+| `conda: command not found` | `!eval "$(/usr/local/conda/bin/conda shell.bash hook)"` |
+| `torch.cuda.is_available() = False` | Reinstall PyTorch via pip: `--index-url https://download.pytorch.org/whl/cu118` |
+| `lmplz: command not found` | Build from source: `apt-get update && apt-get install -y libboost-all-dev && cmake + make` (see Cell 6) |
+| `boost_program_options` not found | `!apt-get update -qq` before `apt-get install` |
+| `numpy` version conflict | `pip install numpy==1.26.4` before other packages |
+| OOM during training | `--batch-size 4 --grad-accum 4` |
+| NaN loss | Reduce LR to 2e-5 or `fp16=False, bf16=True` |
 | Colab disconnects mid-training | Resume from checkpoint (saves every 500 steps) |
 
 ---
 
 > **Golden Rule**: Never `pip install` outside the conda env. Always
-> use `conda run -n $ENV` to execute any pip or python command.
+> use `conda run -n asr_env` to execute any pip or python command.
