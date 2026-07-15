@@ -1,12 +1,11 @@
-# Technical Blueprint: Kikuyu Automatic Speech Recognition System
+# Kikuyu ASR — Technical Blueprint
 
 ---
 
-**Author**: Meshack Bahati  
-**Purpose**: Technical reference for building a Kikuyu ASR system  
+**Author**: Meshack Bahati Ouma  
 **License**: MIT
 
-> This document describes the architecture, methodology, and implementation details for building a Kikuyu (Gikuyu) Automatic Speech Recognition system using Meta AI's MMS model with QLoRA fine-tuning, KenLM language model integration, and ONNX edge deployment.
+> Architecture, methodology, and implementation for a Kikuyu (Gikuyu) ASR system using Meta AI's MMS model with QLoRA fine-tuning, KenLM language model integration, and ONNX edge deployment.
 
 ---
 

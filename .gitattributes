@@ -1,0 +1,4 @@
+*.arpa filter=lfs diff=lfs merge=lfs -text
+all_kikuyu_transcripts.txt filter=lfs diff=lfs merge=lfs -text
+data/*.arpa filter=lfs diff=lfs merge=lfs -text
+data/all_kikuyu_transcripts.txt filter=lfs diff=lfs merge=lfs -text

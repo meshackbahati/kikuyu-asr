@@ -20,11 +20,13 @@ flowchart LR
 | Component | Detail |
 |-----------|--------|
 | **Base Model** | `facebook/mms-300m` (300M params, wav2vec2 CTC) |
-| **Fine-Tuning** | QLoRA (4-bit NF4, LoRA rank 64) |
-| **Training Data** | 754 h Kikuyu (183 h read + 571 h spontaneous) |
-| **Augmentation** | Speed perturbation, additive noise, clipping distortion, SpecAugment |
+| **Tokenizer** | Built from `facebook/mms-1b-all` vocab (MMS-300M has no tokenizer files) |
+| **Fine-Tuning** | QLoRA (4-bit NF4, LoRA rank 64, task_type=FEATURE_EXTRACTION) |
+| **Training Data** | 754 h Kikuyu (Anv-ke/kikuyu, gated) |
 | **LM Decoding** | KenLM 3-gram + pyctcdecode beam search |
 | **Edge Format** | ONNX with INT8 dynamic quantization (~350 MB) |
+| **Runtime** | Google Colab T4 GPU, isolated conda env `asr_env` |
+| **Dependencies** | transformers >=4.36.0,<5.0.0 (v5 breaks MMS tokenizer) |
 | **License** | MIT |
 
 ---
@@ -33,29 +35,33 @@ flowchart LR
 
 ```
 kikuyu-asr/
-├── blueprint/              # Technical blueprint (research reference)
 ├── src/
 │   ├── train.py            # Training script (QLoRA)
 │   ├── inference.py        # Inference on evaluation data
 │   ├── quantize.py         # ONNX export + INT8 quantization
 │   ├── preprocess.py       # Text normalization + audio preprocessing
 │   └── augment.py          # Data augmentation pipeline
+├── data/
+│   ├── all_kikuyu_transcripts.txt   # Training transcripts (26 MB, LFS)
+│   └── kikuyu_3gram.arpa            # KenLM 3-gram model (137 MB, LFS)
 ├── lm/
 │   ├── build_lm.sh         # KenLM build script
 │   └── loanwords.txt       # Code-switching loanword list
 ├── configs/
 │   ├── lora_config.yaml    # LoRA hyperparameters
 │   └── training_args.yaml  # Training arguments
-├── reports/                # Benchmarking and technical reports
+├── blueprint/
+│   └── blueprint.md        # Technical blueprint
 ├── notebooks/
-│   └── asr_pipeline.ipynb              # End-to-end pipeline notebook (Colab/Kaggle)
+│   └── asr_pipeline.ipynb  # End-to-end pipeline notebook (Colab/Kaggle)
 ├── setup.sh                # Isolated conda environment bootstrap script
-├── run_pipeline.sh           # Isolated execution wrapper for all pipeline steps
+├── run_pipeline.sh         # Isolated execution wrapper for all pipeline steps
 ├── requirements.txt        # Python dependencies
-├── NOTEBOOK_GUIDE.md           # Notebook platform guide (Kaggle, Colab, etc.)
-├── TROUBLESHOOTING.md        # Common errors and fixes for all platforms
-├── README.md
-└── ROADMAP.md
+├── NOTEBOOK_GUIDE.md       # Notebook platform guide
+├── TROUBLESHOOTING.md      # Common errors and fixes
+├── CONTRIBUTING.md
+├── LICENSE
+└── README.md
 ```
 
 ---

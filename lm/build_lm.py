@@ -24,7 +24,7 @@ def normalize(text: str) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description="Extract LM training texts")
-    parser.add_argument("--output", default="all_kikuyu_transcripts.txt")
+    parser.add_argument("--output", default="data/all_kikuyu_transcripts.txt")
     parser.add_argument("--max", type=int, default=None)
     args = parser.parse_args()
 

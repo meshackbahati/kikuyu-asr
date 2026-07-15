@@ -110,7 +110,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-dir", default="./mms-kikuyu")
     parser.add_argument("--onnx-path", default="mms_kikuyu_int8.onnx")
-    parser.add_argument("--kenlm-path", default="kikuyu_3gram.arpa")
+    parser.add_argument("--kenlm-path", default="data/kikuyu_3gram.arpa")
     parser.add_argument("--alpha", type=float, default=0.6)
     parser.add_argument("--beta", type=float, default=1.0)
     parser.add_argument("--output", default="predictions.csv")

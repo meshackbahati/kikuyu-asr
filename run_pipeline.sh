@@ -37,6 +37,7 @@ check_env() {
 # ---- Steps ----
 step_build_lm() {
     info "Building KenLM 3-gram language model..."
+    mkdir -p data
 
     # Write Python script to a file to avoid bash quoting issues with regex
     cat > /tmp/_build_lm.py << 'PYEOF'
@@ -66,7 +67,7 @@ for i, parquet_path in enumerate(parquet_files):
         print(f"  [{i+1}/{len(parquet_files)}] {len(texts)} texts")
 print(f"Total: {len(texts)} texts from {len(parquet_files)} files")
 
-with open("all_kikuyu_transcripts.txt", "w") as f:
+with open("data/all_kikuyu_transcripts.txt", "w") as f:
     for t in texts: f.write(t + "\n")
 PYEOF
     ${CONDA_CMD} python3 /tmp/_build_lm.py
@@ -74,10 +75,10 @@ PYEOF
     # Append loanwords
     for w in school teacher computer hospital market phone money water food road \
              shule pesa maji chakula barabara; do
-        echo "$w" >> all_kikuyu_transcripts.txt
+        echo "$w" >> data/all_kikuyu_transcripts.txt
     done
-    ${CONDA_CMD} lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
-    ok "Language model saved to kikuyu_3gram.arpa"
+    ${CONDA_CMD} lmplz -o 3 --text data/all_kikuyu_transcripts.txt --arpa data/kikuyu_3gram.arpa
+    ok "Language model saved to data/kikuyu_3gram.arpa"
 }
 
 step_train() {

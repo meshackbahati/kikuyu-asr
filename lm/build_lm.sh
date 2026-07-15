@@ -10,8 +10,8 @@
 # ============================================================
 set -euo pipefail
 
-INPUT="${1:-all_kikuyu_transcripts.txt}"
-OUTPUT="${2:-kikuyu_3gram.arpa}"
+INPUT="${1:-data/all_kikuyu_transcripts.txt}"
+OUTPUT="${2:-data/kikuyu_3gram.arpa}"
 
 if [ ! -f "$INPUT" ]; then
     echo "[error] Input file not found: $INPUT"
