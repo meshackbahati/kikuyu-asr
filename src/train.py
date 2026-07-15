@@ -36,7 +36,10 @@ def load_model():
         ignore_mismatched_sizes=True,
     )
 
-    model = prepare_model_for_kbit_training(model)
+    # Skip prepare_model_for_kbit_training — Wav2Vec2ForCTC doesn't
+    # expose get_input_embeddings() since it works on raw audio waveforms.
+    model.gradient_checkpointing_enable()
+    model.config.use_cache = False
 
     lora_config = LoraConfig(
         r=64,
