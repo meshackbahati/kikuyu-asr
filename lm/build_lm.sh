@@ -28,11 +28,12 @@ elif [ -f /tmp/kenlm/build/bin/lmplz ]; then
 elif [ -f "$HOME/kenlm/build/bin/lmplz" ]; then
     LMPLZ="$HOME/kenlm/build/bin/lmplz"
 else
-    echo "[error] lmplz not found. Build from source:"
-    echo "        apt-get install -y libboost-all-dev zlib1g-dev"
-    echo "        git clone https://github.com/kpu/kenlm.git /tmp/kenlm"
-    echo "        mkdir -p /tmp/kenlm/build && cd /tmp/kenlm/build && cmake .. && make -j4"
-    exit 1
+    echo "[lm] lmplz not found — building from source..."
+    apt-get update -qq && apt-get install -y libboost-all-dev zlib1g-dev -q
+    rm -rf /tmp/kenlm
+    git clone https://github.com/kpu/kenlm.git /tmp/kenlm
+    mkdir -p /tmp/kenlm/build && cd /tmp/kenlm/build && cmake .. -DCMAKE_BUILD_TYPE=Release && make -j4
+    LMPLZ="/tmp/kenlm/build/bin/lmplz"
 fi
 
 echo "[lm] Building 3-gram model from $INPUT using $LMPLZ..."
