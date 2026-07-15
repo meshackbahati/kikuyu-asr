@@ -175,7 +175,8 @@ def load_data(processor, streaming=True, max_samples=None):
 
     # PEFT wraps model with **kwargs — Trainer won't auto-drop columns.
     # Force-remove input_ids if it leaked in during mapping.
-    if "input_ids" in dataset.column_names:
+    cols = dataset.column_names
+    if cols and "input_ids" in cols:
         dataset = dataset.remove_columns("input_ids")
 
     return dataset
