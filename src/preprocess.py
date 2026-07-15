@@ -26,10 +26,9 @@ def prepare_dataset(batch, processor):
     # Tokenize text separately for labels
     label_inputs = processor.tokenizer(text, return_tensors="pt")
 
-    # Clear batch and set ONLY what the model accepts
-    batch.clear()
-    batch["input_values"] = audio_inputs.input_values.squeeze()
-    batch["labels"] = label_inputs.input_ids.squeeze()
-    batch["attention_mask"] = audio_inputs.attention_mask.squeeze()
-
-    return batch
+    # Return a FRESH dict — no batch.clear(), no inherited keys
+    return {
+        "input_values": audio_inputs.input_values.squeeze(),
+        "labels": label_inputs.input_ids.squeeze(),
+        "attention_mask": audio_inputs.attention_mask.squeeze(),
+    }
