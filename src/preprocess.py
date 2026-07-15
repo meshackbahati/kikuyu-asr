@@ -16,22 +16,20 @@ def prepare_dataset(batch, processor):
     audio = batch["audio"]
     text = normalize_text(batch["transcription"])
 
-    inputs = processor(
+    # Process audio separately — Wav2Vec2ForCTC only needs input_values
+    audio_inputs = processor.feature_extractor(
         audio["array"],
         sampling_rate=audio["sampling_rate"],
-        text=text,
         return_tensors="pt",
     )
 
-    # Wav2Vec2ForCTC only accepts input_values, labels, attention_mask.
-    # The processor may also return input_ids — strip it to avoid TypeError.
-    batch["input_values"] = inputs.input_values.squeeze()
-    batch["labels"] = inputs.labels.squeeze()
-    batch["attention_mask"] = inputs.attention_mask.squeeze()
+    # Tokenize text separately for labels
+    label_inputs = processor.tokenizer(text, return_tensors="pt")
 
-    # Explicitly remove any other keys the processor added
-    for key in list(batch.keys()):
-        if key not in ("input_values", "labels", "attention_mask"):
-            del batch[key]
+    # Clear batch and set ONLY what the model accepts
+    batch.clear()
+    batch["input_values"] = audio_inputs.input_values.squeeze()
+    batch["labels"] = label_inputs.input_ids.squeeze()
+    batch["attention_mask"] = audio_inputs.attention_mask.squeeze()
 
     return batch
