@@ -28,6 +28,33 @@ from datasets import load_dataset, Audio
 from preprocess import normalize_text, prepare_dataset
 
 
+class DataCollatorCTC:
+    """Pads input_values and labels for Wav2Vec2 CTC training."""
+    def __call__(self, features):
+        input_values = [f["input_values"] for f in features]
+        labels = [f["labels"] for f in features]
+
+        # Pad input_values to max length in batch
+        max_audio = max(v.shape[0] for v in input_values)
+        padded_inputs = torch.zeros(len(input_values), max_audio)
+        for i, v in enumerate(input_values):
+            padded_inputs[i, :v.shape[0]] = v
+
+        # Pad labels to max length in batch (-100 for CTC blank)
+        max_label = max(l.shape[0] for l in labels)
+        padded_labels = torch.full((len(labels), max_label), -100, dtype=torch.long)
+        for i, l in enumerate(labels):
+            padded_labels[i, :l.shape[0]] = l
+
+        attention_mask = (padded_inputs != 0).long()
+
+        return {
+            "input_values": padded_inputs,
+            "labels": padded_labels,
+            "attention_mask": attention_mask,
+        }
+
+
 def build_processor():
     """Build Wav2Vec2Processor from MMS vocab + feature extractor config.
 
@@ -175,6 +202,7 @@ def train():
         model=model,
         args=training_args,
         train_dataset=dataset,
+        data_collator=DataCollatorCTC(),
         processing_class=processor.tokenizer,
     )
 
