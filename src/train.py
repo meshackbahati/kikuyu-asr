@@ -203,6 +203,8 @@ def train():
                         help="Max training steps (streaming datasets have no __len__)")
     parser.add_argument("--lr", type=float, default=5e-5,
                         help="Learning rate")
+    parser.add_argument("--num-workers", type=int, default=0,
+                        help="DataLoader workers (0 for Colab, 8+ for beefy machines)")
     args = parser.parse_args()
 
     model = load_model()
@@ -233,7 +235,7 @@ def train():
         save_total_limit=3,
         warmup_steps=500,
         weight_decay=0.01,
-        dataloader_num_workers=0,
+        dataloader_num_workers=args.num_workers,
         report_to="none",
         remove_unused_columns=False,
     )
