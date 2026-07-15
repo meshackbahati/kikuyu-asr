@@ -157,6 +157,18 @@ Then run lmplz at `/tmp/kenlm/build/bin/lmplz`.
 
 ## 5. Training Errors
 
+### `ValueError: Invalid task type: 'CTC'. Must be one of: SEQ_CLS, SEQ_2_SEQ_LM, ...`
+
+**Cause**: peft >= 0.19 dropped `CTC` as a valid task type.
+
+**Fix**: Use `FEATURE_EXTRACTION` instead in LoraConfig (already fixed in `src/train.py`):
+```python
+lora_config = LoraConfig(
+    r=64, lora_alpha=32, target_modules=["q_proj", "v_proj"],
+    lora_dropout=0.1, bias="none", task_type="FEATURE_EXTRACTION",
+)
+```
+
 ### Training loss is NaN
 
 **Fixes**:

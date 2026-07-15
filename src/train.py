@@ -44,7 +44,7 @@ def load_model():
         target_modules=["q_proj", "v_proj"],
         lora_dropout=0.1,
         bias="none",
-        task_type="CTC",
+        task_type="FEATURE_EXTRACTION",
     )
 
     model = get_peft_model(model, lora_config)
