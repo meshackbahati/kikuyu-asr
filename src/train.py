@@ -29,8 +29,13 @@ from preprocess import normalize_text, prepare_dataset
 
 
 class DataCollatorCTC:
-    """Pads input_values and labels for Wav2Vec2 CTC training."""
+    """Pads input_values and labels for Wav2Vec2 CTC training.
+    Strips input_ids — Wav2Vec2ForCTC only accepts input_values."""
     def __call__(self, features):
+        # Strip any keys the model doesn't accept
+        ALLOWED = {"input_values", "labels", "attention_mask"}
+        features = [{k: v for k, v in f.items() if k in ALLOWED} for f in features]
+
         input_values = [f["input_values"] for f in features]
         labels = [f["labels"] for f in features]
 
@@ -40,7 +45,7 @@ class DataCollatorCTC:
         for i, v in enumerate(input_values):
             padded_inputs[i, :v.shape[0]] = v
 
-        # Pad labels to max length in batch (-100 for CTC blank)
+        # Pad labels to max length in batch (-100 for CTC)
         max_label = max(l.shape[0] for l in labels)
         padded_labels = torch.full((len(labels), max_label), -100, dtype=torch.long)
         for i, l in enumerate(labels):
