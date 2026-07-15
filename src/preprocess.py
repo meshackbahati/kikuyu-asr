@@ -23,8 +23,15 @@ def prepare_dataset(batch, processor):
         return_tensors="pt",
     )
 
+    # Wav2Vec2ForCTC only accepts input_values, labels, attention_mask.
+    # The processor may also return input_ids — strip it to avoid TypeError.
     batch["input_values"] = inputs.input_values.squeeze()
     batch["labels"] = inputs.labels.squeeze()
     batch["attention_mask"] = inputs.attention_mask.squeeze()
+
+    # Explicitly remove any other keys the processor added
+    for key in list(batch.keys()):
+        if key not in ("input_values", "labels", "attention_mask"):
+            del batch[key]
 
     return batch
