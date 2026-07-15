@@ -88,16 +88,10 @@ condacolab.install()
 ```python
 !conda create -n asr_env python=3.10 -y
 
-# PyTorch with CUDA (pip — conda solver picks CPU build)
-!conda run -n asr_env pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118 -q
-
-# Hugging Face stack
-!conda install -n asr_env -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
-
-# Pip packages
+# ALL packages via pip — avoids conda/pip PyTorch version conflict
+!conda run -n asr_env pip install torch==2.6.0+cu118 torchvision==0.21.0+cu118 torchaudio==2.6.0+cu118 --index-url https://download.pytorch.org/whl/cu118 -q
 !conda run -n asr_env pip install numpy==1.26.4
-!conda run -n asr_env pip install https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -5
-!conda run -n asr_env pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile
+!conda run -n asr_env pip install transformers 'datasets>=3.0.0,<4.0.0' accelerate peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile kenlm
 ```
 
 ### Step 3 — Set Hugging Face token (gated dataset)
@@ -116,6 +110,11 @@ automatically. Set it once per session and you're done.
 ### Step 4 — Run Pipeline
 
 ```python
+!conda run -n asr_env python3 lm/build_lm.py
+!apt-get update -qq && apt-get install -y libboost-all-dev zlib1g-dev -q
+!rm -rf /tmp/kenlm && git clone https://github.com/kpu/kenlm.git /tmp/kenlm
+!mkdir -p /tmp/kenlm/build && cd /tmp/kenlm/build && cmake .. -DCMAKE_BUILD_TYPE=Release && make -j4
+!conda run -n asr_env /tmp/kenlm/build/bin/lmplz -o 3 --text all_kikuyu_transcripts.txt --arpa kikuyu_3gram.arpa
 !conda run -n asr_env python3 src/train.py --batch-size 8 --grad-accum 2 --epochs 2
 !conda run -n asr_env python3 src/quantize.py
 !conda run -n asr_env python3 src/inference.py --alpha 0.6 --beta 1.0 --output predictions.csv
@@ -186,7 +185,7 @@ condacolab failures, and package-specific fixes.
 |---------|------------|
 | `condacolab.install()` restarts | **Expected** — run all cells from top after restart |
 | `conda: command not found` | `!eval "$(/usr/local/conda/bin/conda shell.bash hook)"` |
-| `torch.cuda.is_available() = False` | Reinstall PyTorch via pip: `--index-url https://download.pytorch.org/whl/cu118` |
+| `torch.cuda.is_available() = False` | Reinstall PyTorch via pip: `torch==2.6.0+cu118` from cu118 index |
 | `lmplz: command not found` | Build from source: `apt-get update && apt-get install -y libboost-all-dev && cmake + make` (see Cell 6) |
 | `boost_program_options` not found | `!apt-get update -qq` before `apt-get install` |
 | `numpy` version conflict | `pip install numpy==1.26.4` before other packages |

@@ -29,22 +29,12 @@ After restart, the kernel is running inside Miniconda, isolated from Kaggle's gl
 import condacolab
 condacolab.check()  # verify conda is active
 
-# Choose your environment name — change "asr_env" to anything you like
-ENV = "asr_env"
+!conda create -n asr_env python=3.10 -y
 
-# Create clean environment with Python 3.10
-!conda create -n $ENV python=3.10 -y
-
-# PyTorch + CUDA (conda-forge — pre-compiled, no ABI conflicts)
-!conda install -n $ENV -c pytorch -c nvidia -c conda-forge 'pytorch>=2.6.0' torchvision pytorch-cuda=11.8 -y
-
-# Hugging Face stack
-!conda install -n $ENV -c conda-forge transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
-
-# Pip packages — pin numpy first, then kenlm from source
-!conda run -n $ENV pip install numpy==1.26.4
-!conda run -n $ENV pip install https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -5
-!conda run -n $ENV pip install peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile
+# ALL packages via pip — avoids conda/pip PyTorch version conflict
+!conda run -n asr_env pip install torch==2.6.0+cu118 torchvision==0.21.0+cu118 torchaudio==2.6.0+cu118 --index-url https://download.pytorch.org/whl/cu118 -q
+!conda run -n asr_env pip install numpy==1.26.4
+!conda run -n asr_env pip install transformers 'datasets>=3.0.0,<4.0.0' accelerate peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile kenlm
 ```
 
 ### Cell B3 — Verify environment
@@ -259,16 +249,7 @@ training_args = TrainingArguments(
 ## Cell 9 — Train (~4 hours)
 
 ```python
-from transformers import Trainer
-
-trainer = Trainer(
-    model=model,
-    args=training_args,
-    train_dataset=train_dataset,
-    tokenizer=processor.tokenizer,
-)
-
-trainer.train()
+!conda run -n asr_env python3 src/train.py --batch-size 8 --grad-accum 2 --epochs 2
 ```
 
 ## Cell 10 — Export to ONNX (merge LoRA first)

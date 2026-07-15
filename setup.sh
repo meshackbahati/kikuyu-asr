@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================
-# setup.sh — Bootstrap isolated Conda environment for notebook platforms
+# setup.sh — Bootstrap isolated Conda environment
 #
 # Creates a pristine Python 3.10 environment with all ML deps
-# installed via conda-forge (binary-compatible, no version conflicts).
+# installed via pip (avoids conda/pip PyTorch version conflicts).
 #
 # Usage:
 #   source setup.sh              # interactive setup
@@ -22,8 +22,6 @@ echo ""
 # ---- Step 1: Check if we are on Kaggle ----
 if [[ -d /kaggle/working ]]; then
     echo "[detect] Kaggle environment detected"
-    # condacolab should be used inside notebooks; this script
-    # is provided for parity / advanced users who execute bash cells.
 fi
 
 # ---- Step 2: Detect or bootstrap Miniconda ----
@@ -50,24 +48,21 @@ else
     conda create -n "${ENV_NAME}" python="${PYTHON_VERSION}" -y
 fi
 
-# ---- Step 4: Install core ML stack via conda-forge ----
-echo "[install] Installing PyTorch + CUDA 11.8..."
-conda install -n "${ENV_NAME}" -c pytorch -c nvidia -c conda-forge \
-    'pytorch>=2.6.0' torchvision pytorch-cuda=11.8 -y
+# ---- Step 4: Install ALL packages via pip ----
+# Using pip for ML packages avoids conda/pip PyTorch version conflicts.
+echo "[install] Installing PyTorch + CUDA 11.8 via pip..."
+conda run -n "${ENV_NAME}" pip install \
+    torch==2.6.0+cu118 torchvision==0.21.0+cu118 torchaudio==2.6.0+cu118 \
+    --index-url https://download.pytorch.org/whl/cu118 -q
 
-echo "[install] Installing Hugging Face stack from conda-forge..."
-conda install -n "${ENV_NAME}" -c conda-forge \
-    transformers 'datasets>=3.0.0,<4.0.0' accelerate -y
-
-# ---- Step 5: Install pip-only packages INSIDE the env ----
-echo "[install] Installing pip-only packages inside ${ENV_NAME}..."
+echo "[install] Installing all Python packages via pip..."
 conda run -n "${ENV_NAME}" pip install numpy==1.26.4
 conda run -n "${ENV_NAME}" pip install \
-    https://github.com/kpu/kenlm/archive/master.zip 2>&1 | tail -5
-conda run -n "${ENV_NAME}" pip install \
-    peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile
+    transformers 'datasets>=3.0.0,<4.0.0' accelerate \
+    peft bitsandbytes audiomentations pyctcdecode \
+    onnx onnxruntime pandas soundfile kenlm
 
-# ---- Step 6: Verify ----
+# ---- Step 5: Verify ----
 echo ""
 echo "[verify] Environment '${ENV_NAME}' ready:"
 conda run -n "${ENV_NAME}" python3 --version
@@ -80,4 +75,4 @@ print(f'PyTorch {torch.__version__}, CUDA: {torch.cuda.is_available()}')
 echo ""
 echo "=== Setup complete ==="
 echo "Activate with:  conda activate ${ENV_NAME}"
-echo "Or use:        conda run -n ${ENV_NAME} python3 <script>"
+echo "Or use:         conda run -n ${ENV_NAME} python3 <script>"

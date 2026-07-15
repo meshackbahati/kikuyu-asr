@@ -88,18 +88,31 @@ Then run lmplz at `/tmp/kenlm/build/bin/lmplz`.
 
 **Fix**: Install PyTorch via pip with the CUDA index URL:
 ```python
-!conda run -n asr_env pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118 --force-reinstall -q
+!conda run -n asr_env pip install torch==2.6.0+cu118 torchvision==0.21.0+cu118 torchaudio==2.6.0+cu118 --index-url https://download.pytorch.org/whl/cu118 -q
 ```
 
 ### `RuntimeError: operator torchvision::nms does not exist`
 
 **Cause**: torchvision from conda doesn't match PyTorch from pip — different builds, incompatible operators.
 
-**Fix**: Reinstall torchvision from the same pip index as PyTorch:
+**Fix**: All three (`torch`, `torchvision`, `torchaudio`) must come from the same pip index with matching versions:
 ```python
-!conda run -n asr_env pip install torchvision --index-url https://download.pytorch.org/whl/cu118 --force-reinstall -q
+!conda run -n asr_env pip install torch==2.6.0+cu118 torchvision==0.21.0+cu118 torchaudio==2.6.0+cu118 --index-url https://download.pytorch.org/whl/cu118 -q
 ```
-All three (`torch`, `torchvision`, `torchaudio`) must come from the same pip index.
+
+### `torchvision 0.22.1+cu118 requires torch==2.7.1` (version mismatch)
+
+**Cause**: conda reinstalled its own `pytorch 2.6.0` when installing transformers, then pip installed a torchvision that expects a different torch version.
+
+**Fix**: Drop conda for ML packages entirely. Install everything via pip to avoid conda/pip conflicts:
+```python
+!conda env remove -n asr_env -y
+!conda create -n asr_env python=3.10 -y
+!conda run -n asr_env pip install torch==2.6.0+cu118 torchvision==0.21.0+cu118 torchaudio==2.6.0+cu118 --index-url https://download.pytorch.org/whl/cu118 -q
+!conda run -n asr_env pip install numpy==1.26.4
+!conda run -n asr_env pip install transformers 'datasets>=3.0.0,<4.0.0' accelerate peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile kenlm
+```
+**Rule**: Never `conda install` packages that depend on PyTorch (transformers, datasets, accelerate). Use pip for the entire ML stack.
 
 ### CUDA out of memory during training
 
