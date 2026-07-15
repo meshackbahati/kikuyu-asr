@@ -203,7 +203,6 @@ def train():
         args=training_args,
         train_dataset=dataset,
         data_collator=DataCollatorCTC(),
-        processing_class=processor.tokenizer,
     )
 
     trainer.train()
