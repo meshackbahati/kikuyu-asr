@@ -12,27 +12,19 @@ def normalize_text(text):
     return text
 
 
-def prepare_dataset(batch, feature_extractor, tokenizer=None):
+def prepare_dataset(batch, processor):
     audio = batch["audio"]
     text = normalize_text(batch["transcription"])
 
-    # Extract audio features
-    inputs = feature_extractor(
+    inputs = processor(
         audio["array"],
         sampling_rate=audio["sampling_rate"],
+        text=text,
         return_tensors="pt",
     )
 
-    # Tokenize text labels
-    if tokenizer is not None:
-        labels = tokenizer(text, return_tensors="pt")
-        batch["labels"] = labels.input_ids.squeeze()
-    else:
-        # Fallback: let caller handle labels
-        batch["labels"] = None
-
     batch["input_values"] = inputs.input_values.squeeze()
-    if hasattr(inputs, "attention_mask"):
-        batch["attention_mask"] = inputs.attention_mask.squeeze()
+    batch["labels"] = inputs.labels.squeeze()
+    batch["attention_mask"] = inputs.attention_mask.squeeze()
 
     return batch

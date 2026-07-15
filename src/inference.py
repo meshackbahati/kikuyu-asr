@@ -15,13 +15,13 @@ import pandas as pd
 import onnxruntime as ort
 import numpy as np
 from datasets import load_dataset, Audio
-from transformers import AutoTokenizer, AutoFeatureExtractor
+from transformers import AutoProcessor
 from pyctcdecode import build_ctcdecoder
 
 
-def get_decoder(tokenizer, kenlm_path, alpha=0.6, beta=1.0):
+def get_decoder(processor, kenlm_path, alpha=0.6, beta=1.0):
     return build_ctcdecoder(
-        tokenizer.get_vocab(),
+        processor.tokenizer.get_vocab(),
         kenlm_model_path=kenlm_path,
         alpha=alpha,
         beta=beta,
@@ -29,15 +29,14 @@ def get_decoder(tokenizer, kenlm_path, alpha=0.6, beta=1.0):
 
 
 def run_inference(args):
-    feature_extractor = AutoFeatureExtractor.from_pretrained(args.model_dir)
-    tokenizer = AutoTokenizer.from_pretrained(args.model_dir)
+    processor = AutoProcessor.from_pretrained(args.model_dir)
 
     sess = ort.InferenceSession(
         args.onnx_path,
         providers=["CPUExecutionProvider"],
     )
 
-    decoder = get_decoder(tokenizer, args.kenlm_path, args.alpha, args.beta)
+    decoder = get_decoder(processor, args.kenlm_path, args.alpha, args.beta)
 
     eval_dataset = load_dataset(
         "Anv-ke/kikuyu", split=args.split, streaming=True
@@ -54,9 +53,9 @@ def run_inference(args):
     all_samples = list(eval_dataset) if args.max_samples else eval_dataset
     total = len(all_samples) if isinstance(all_samples, list) else "?"
     for i, sample in enumerate(all_samples):
-        inputs = feature_extractor(
+        inputs = processor(
             sample["audio"]["array"],
-            sampling_rate=sample["audio"]["sampling_rate"],
+            sample["audio"]["sampling_rate"],
             return_tensors="pt",
         )
 

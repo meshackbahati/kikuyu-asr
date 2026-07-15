@@ -58,7 +58,7 @@ conda run -n "${ENV_NAME}" pip install \
 echo "[install] Installing all Python packages via pip..."
 conda run -n "${ENV_NAME}" pip install numpy==1.26.4
 conda run -n "${ENV_NAME}" pip install \
-    transformers 'datasets>=3.0.0,<4.0.0' accelerate \
+    'transformers>=4.36.0,<5.0.0' 'datasets>=3.0.0,<4.0.0' accelerate \
     peft bitsandbytes audiomentations pyctcdecode \
     onnx onnxruntime pandas soundfile kenlm
 

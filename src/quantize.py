@@ -13,7 +13,7 @@ import torch
 import onnxruntime as ort
 import numpy as np
 import time
-from transformers import AutoModelForCTC, AutoTokenizer
+from transformers import AutoModelForCTC, AutoProcessor
 from peft import PeftModel
 from onnxruntime.quantization import quantize_dynamic, QuantType
 
@@ -88,7 +88,7 @@ def benchmark(model_path, num_iterations=100):
     return avg_ms
 
 
-def verify_onnx(onnx_path, tokenizer):
+def verify_onnx(onnx_path, processor):
     import onnx
     model = onnx.load(onnx_path)
     onnx.checker.check_model(model)
@@ -121,5 +121,5 @@ if __name__ == "__main__":
     quantize("mms_kikuyu.onnx")
     benchmark("mms_kikuyu_int8.onnx")
     if not args.skip_verify:
-        tokenizer = AutoTokenizer.from_pretrained("facebook/mms-300m")
-        verify_onnx("mms_kikuyu_int8.onnx", tokenizer)
+        processor = AutoProcessor.from_pretrained("facebook/mms-300m")
+        verify_onnx("mms_kikuyu_int8.onnx", processor)

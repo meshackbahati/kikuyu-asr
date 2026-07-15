@@ -74,7 +74,7 @@ import condacolab; condacolab.install()
 !conda create -n asr_env python=3.10 -y
 !conda run -n asr_env pip install torch==2.6.0+cu118 torchvision==0.21.0+cu118 torchaudio==2.6.0+cu118 --index-url https://download.pytorch.org/whl/cu118 -q
 !conda run -n asr_env pip install numpy==1.26.4
-!conda run -n asr_env pip install transformers 'datasets>=3.0.0,<4.0.0' accelerate peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile kenlm
+!conda run -n asr_env pip install 'transformers>=4.36.0,<5.0.0' 'datasets>=3.0.0,<4.0.0' accelerate peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile kenlm
 # Set your HF token (get one at https://huggingface.co/settings/tokens):
 import os; os.environ["HF_TOKEN"] = "hf_your_token_here"
 ```
