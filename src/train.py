@@ -210,8 +210,11 @@ def train():
 
     # Resize CTC head to match our tokenizer's vocab size
     vocab_size = len(processor.tokenizer.get_vocab())
-    model.resize_token_embeddings(vocab_size)
-    print(f"Resized CTC head to vocab_size={vocab_size}")
+    old_dim = model.config.vocab_size
+    model.lm_head = torch.nn.Linear(model.config.hidden_size, vocab_size)
+    model.config.vocab_size = vocab_size
+    model.config.ctc_vocab_size = vocab_size
+    print(f"Resized CTC head: {old_dim} -> {vocab_size}")
 
     dataset = load_data(processor, streaming=args.streaming, max_samples=args.max_samples)
 
