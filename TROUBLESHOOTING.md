@@ -169,6 +169,16 @@ lora_config = LoraConfig(
 )
 ```
 
+### `TypeError: expected str, bytes or os.PathLike object, not NoneType` (AutoProcessor)
+
+**Cause**: transformers v5 broke `AutoProcessor` for MMS-300M — the tokenizer can't find its vocab file.
+
+**Fix**: Use `AutoTokenizer` + `AutoFeatureExtractor` separately (already fixed in `src/train.py`):
+```python
+feature_extractor = AutoFeatureExtractor.from_pretrained("facebook/mms-300m")
+tokenizer = AutoTokenizer.from_pretrained("facebook/mms-300m")
+```
+
 ### Training loss is NaN
 
 **Fixes**:
