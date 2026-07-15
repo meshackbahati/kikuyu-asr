@@ -141,10 +141,24 @@ bash lm/build_lm.sh
 ### 3. Train
 
 ```bash
-python src/train.py
+# Colab / T4 (16 GB VRAM)
+python src/train.py --batch-size 4 --num-workers 0 --max-steps 5000
+
+# H100 / beefy machine
+python src/train.py --batch-size 32 --num-workers 8 --max-steps 5000
 ```
 
-Expected: ~4 h on a T4 GPU (16 GB VRAM), ~12-14 GB VRAM peak.
+| Flag | Default | Notes |
+|------|---------|-------|
+| `--batch-size` | 8 | Reduce to 4 if OOM |
+| `--grad-accum` | 2 | Increase if batch size is small |
+| `--num-workers` | 0 | 0 for Colab, 8+ for big machines |
+| `--max-steps` | 5000 | ~4h on H100, ~24h on T4 |
+| `--lr` | 5e-5 | Learning rate |
+
+Expected training time:
+- T4 (16 GB RAM): ~24 h for 5000 steps
+- H100 (80 GB): ~3 h for 5000 steps
 
 ### 4. Export & Quantize
 
