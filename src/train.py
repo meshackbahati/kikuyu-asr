@@ -121,10 +121,18 @@ def load_model():
     _original_forward = Wav2Vec2ForCTC.forward
 
     def _safe_forward(self, *args, **kwargs):
-        """Strip kwargs that Wav2Vec2ForCTC doesn't accept."""
+        """Strip kwargs that Wav2Vec2ForCTC doesn't accept.
+        Also guard against empty labels tensor."""
         ALLOWED = {"input_values", "labels", "attention_mask",
                    "output_attentions", "output_hidden_states", "return_dict"}
         kwargs = {k: v for k, v in kwargs.items() if k in ALLOWED}
+
+        # Guard: if labels is empty or all -100, set to None to avoid
+        # max() on empty tensor crash in wav2vec2 forward
+        labels = kwargs.get("labels")
+        if labels is not None and labels.numel() == 0:
+            kwargs["labels"] = None
+
         return _original_forward(self, *args, **kwargs)
 
     Wav2Vec2ForCTC.forward = _safe_forward
