@@ -180,7 +180,10 @@ def train():
     os.environ["OMP_NUM_THREADS"] = "1"
 
     if token := os.environ.get("HF_TOKEN"):
-        login(token=token)
+        try:
+            login(token=token)
+        except Exception:
+            print("HF login failed (network issue) — continuing anyway")
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--max-samples", type=int, default=None)
