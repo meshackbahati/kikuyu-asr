@@ -133,6 +133,9 @@ def load_model():
         if labels is not None and labels.numel() == 0:
             kwargs["labels"] = None
 
+        # Force return_dict=True so Trainer can access loss
+        kwargs["return_dict"] = True
+
         return _original_forward(self, *args, **kwargs)
 
     Wav2Vec2ForCTC.forward = _safe_forward
