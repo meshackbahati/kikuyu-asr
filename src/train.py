@@ -1,5 +1,6 @@
 """
 QLoRA fine-tuning of MMS-300M for Kikuyu ASR.
+Custom training loop — no Trainer dependency issues.
 
 Usage:
     python src/train.py                                # full training set
@@ -9,17 +10,15 @@ Usage:
 
 import argparse
 import os
-import json
-import tempfile
-from huggingface_hub import login, hf_hub_download
 import torch
+import torch.nn.functional as F
+from torch.utils.data import DataLoader
+from huggingface_hub import login, hf_hub_download
 from transformers import (
     AutoModelForCTC,
     AutoFeatureExtractor,
     Wav2Vec2CTCTokenizer,
     Wav2Vec2Processor,
-    TrainingArguments,
-    Trainer,
 )
 from peft import LoraConfig, get_peft_model
 from transformers import BitsAndBytesConfig
@@ -29,23 +28,19 @@ from preprocess import normalize_text, prepare_dataset
 
 
 class DataCollatorCTC:
-    """Pads input_values and labels for Wav2Vec2 CTC training.
-    Strips input_ids — Wav2Vec2ForCTC only accepts input_values."""
+    """Pads input_values and labels for Wav2Vec2 CTC training."""
     def __call__(self, features):
-        # Strip any keys the model doesn't accept
         ALLOWED = {"input_values", "labels", "attention_mask"}
         features = [{k: v for k, v in f.items() if k in ALLOWED} for f in features]
 
         input_values = [f["input_values"] for f in features]
         labels = [f["labels"] for f in features]
 
-        # Pad input_values to max length in batch
         max_audio = max(v.shape[0] for v in input_values)
         padded_inputs = torch.zeros(len(input_values), max_audio)
         for i, v in enumerate(input_values):
             padded_inputs[i, :v.shape[0]] = v
 
-        # Pad labels to max length in batch (-100 for CTC)
         max_label = max(l.shape[0] for l in labels)
         padded_labels = torch.full((len(labels), max_label), -100, dtype=torch.long)
         for i, l in enumerate(labels):
@@ -61,37 +56,26 @@ class DataCollatorCTC:
 
 
 def build_processor():
-    """Build Wav2Vec2Processor from MMS vocab + feature extractor config.
-
-    facebook/mms-300m has no tokenizer files — it's a pretraining checkpoint.
-    We download the vocab from facebook/mms-1b-all and build the tokenizer
-    and processor manually.
-    """
+    """Build Wav2Vec2Processor from MMS vocab + feature extractor config."""
     feature_extractor = AutoFeatureExtractor.from_pretrained("facebook/mms-300m")
 
-    # Download vocab from facebook/mms-1b-all
     vocab_path = hf_hub_download("facebook/mms-1b-all", "vocabs/eng.txt")
-
-    # Parse vocab: each line is "token count"
     vocab_dict = {}
     with open(vocab_path, "r", encoding="utf-8") as f:
         for line in f:
             parts = line.strip().split()
             if len(parts) == 2:
-                token, count = parts
-                vocab_dict[token] = int(count)
+                vocab_dict[parts[0]] = int(parts[1])
             elif len(parts) == 1:
                 vocab_dict[parts[0]] = 0
 
-    # Wav2Vec2CTCTokenizer expects {token: id} — assign sequential ids
-    # keeping "|" (blank) at index 0
     vocab_list = sorted(vocab_dict.keys(), key=lambda t: vocab_dict[t], reverse=True)
     if "|" in vocab_list:
         vocab_list.remove("|")
-    vocab_list = ["|"] + vocab_list  # blank token first
+    vocab_list = ["|"] + vocab_list
     vocab = {token: idx for idx, token in enumerate(vocab_list)}
 
-    # Write temp vocab.json for the tokenizer
+    import json, tempfile
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
         json.dump(vocab, f)
         tmp_vocab_path = f.name
@@ -102,7 +86,6 @@ def build_processor():
         pad_token="|",
         word_delimiter_token="|",
     )
-
     os.unlink(tmp_vocab_path)
 
     processor = Wav2Vec2Processor(
@@ -115,50 +98,6 @@ def build_processor():
 
 
 def load_model():
-    from transformers.models.wav2vec2.modeling_wav2vec2 import Wav2Vec2ForCTC
-
-    # Save the original forward method
-    _original_forward = Wav2Vec2ForCTC.forward
-
-    def _safe_forward(self, *args, **kwargs):
-        """Strip unexpected kwargs and compute CTC loss manually."""
-        ALLOWED = {"input_values", "labels", "attention_mask",
-                   "output_attentions", "output_hidden_states", "return_dict"}
-        kwargs = {k: v for k, v in kwargs.items() if k in ALLOWED}
-
-        labels = kwargs.pop("labels", None)
-        kwargs["return_dict"] = True
-
-        # Forward without labels to get logits
-        outputs = _original_forward(self, *args, **kwargs)
-        logits = outputs.logits
-
-        # Compute CTC loss manually if labels provided
-        loss = None
-        if labels is not None and labels.numel() > 0:
-            import torch.nn.functional as F
-            input_lengths = torch.full(
-                (logits.shape[0],), logits.shape[1], dtype=torch.long, device=logits.device
-            )
-            # Replace -100 with 0 for CTC (ignore_index not supported by ctc_loss)
-            clean_labels = labels.clone()
-            clean_labels[clean_labels == -100] = 0
-            label_lengths = (clean_labels != 0).sum(dim=1)
-            label_lengths = torch.clamp(label_lengths, min=1)
-            loss = F.ctc_loss(
-                logits.log_softmax(dim=-1).permute(1, 0, 2),
-                clean_labels,
-                input_lengths,
-                label_lengths,
-                blank=0,
-                zero_infinity=True,
-            )
-
-        from transformers.modeling_outputs import CausalLMOutput
-        return CausalLMOutput(loss=loss, logits=logits)
-
-    Wav2Vec2ForCTC.forward = _safe_forward
-
     bnb_config = BitsAndBytesConfig(
         load_in_4bit=True,
         bnb_4bit_quant_type="nf4",
@@ -169,10 +108,6 @@ def load_model():
         quantization_config=bnb_config,
         ignore_mismatched_sizes=True,
     )
-
-    # MMS-300M config has vocab_size=32, but our tokenizer has more tokens.
-    # Resize the CTC head to match — called after processor is built.
-    # (handled in train() after build_processor)
 
     model.gradient_checkpointing_enable()
     model.config.use_cache = False
@@ -207,13 +142,38 @@ def load_data(processor, streaming=True, max_samples=None):
         remove_columns=dataset.column_names,
     )
 
-    # PEFT wraps model with **kwargs — Trainer won't auto-drop columns.
-    # Force-remove input_ids if it leaked in during mapping.
-    cols = dataset.column_names
-    if cols and "input_ids" in cols:
-        dataset = dataset.remove_columns("input_ids")
-
     return dataset
+
+
+def compute_ctc_loss(model, batch):
+    """Forward pass + CTC loss — bypasses Trainer entirely."""
+    input_values = batch["input_values"].to(model.device)
+    labels = batch["labels"].to(model.device)
+    attention_mask = batch["attention_mask"].to(model.device)
+
+    # Forward pass
+    outputs = model.base_model.model(input_values, attention_mask=attention_mask)
+    logits = outputs.logits
+
+    # Compute CTC loss
+    input_lengths = torch.full(
+        (logits.shape[0],), logits.shape[1], dtype=torch.long, device=logits.device
+    )
+    clean_labels = labels.clone()
+    clean_labels[clean_labels == -100] = 0
+    label_lengths = (clean_labels != 0).sum(dim=1)
+    label_lengths = torch.clamp(label_lengths, min=1)
+
+    loss = F.ctc_loss(
+        logits.log_softmax(dim=-1).permute(1, 0, 2),
+        clean_labels,
+        input_lengths,
+        label_lengths,
+        blank=0,
+        zero_infinity=True,
+    )
+
+    return loss, logits
 
 
 def train():
@@ -221,26 +181,20 @@ def train():
 
     if token := os.environ.get("HF_TOKEN"):
         login(token=token)
+
     parser = argparse.ArgumentParser()
-    parser.add_argument("--max-samples", type=int, default=None,
-                        help="Limit to first N samples (useful for testing)")
+    parser.add_argument("--max-samples", type=int, default=None)
     parser.add_argument("--streaming", action="store_true", default=True)
-    parser.add_argument("--batch-size", type=int, default=8,
-                        help="Per-device batch size (reduce to 4 if OOM)")
-    parser.add_argument("--grad-accum", type=int, default=2,
-                        help="Gradient accumulation steps")
-    parser.add_argument("--max-steps", type=int, default=5000,
-                        help="Max training steps (streaming datasets have no __len__)")
-    parser.add_argument("--lr", type=float, default=5e-5,
-                        help="Learning rate")
-    parser.add_argument("--num-workers", type=int, default=0,
-                        help="DataLoader workers (0 for Colab, 8+ for beefy machines)")
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--grad-accum", type=int, default=2)
+    parser.add_argument("--max-steps", type=int, default=5000)
+    parser.add_argument("--lr", type=float, default=5e-5)
+    parser.add_argument("--num-workers", type=int, default=0)
     args = parser.parse_args()
 
     model = load_model()
     processor = build_processor()
 
-    # Resize CTC head to match our tokenizer's vocab size
     vocab_size = len(processor.tokenizer.get_vocab())
     old_dim = model.config.vocab_size
     model.lm_head = torch.nn.Linear(model.config.hidden_size, vocab_size)
@@ -249,35 +203,63 @@ def train():
     print(f"Resized CTC head: {old_dim} -> {vocab_size}")
 
     dataset = load_data(processor, streaming=args.streaming, max_samples=args.max_samples)
-
-    training_args = TrainingArguments(
-        output_dir="./mms-kikuyu",
-        per_device_train_batch_size=args.batch_size,
-        gradient_accumulation_steps=args.grad_accum,
-        learning_rate=args.lr,
-        fp16=True,
-        bf16=False,
-        gradient_checkpointing=True,
-        max_grad_norm=1.0,
-        max_steps=args.max_steps,
-        logging_steps=50,
-        save_steps=500,
-        save_total_limit=3,
-        warmup_steps=500,
-        weight_decay=0.01,
-        dataloader_num_workers=args.num_workers,
-        report_to="none",
-        remove_unused_columns=False,
+    collator = DataCollatorCTC()
+    dataloader = DataLoader(
+        dataset, batch_size=args.batch_size, collate_fn=collator,
+        num_workers=args.num_workers, pin_memory=True,
     )
 
-    trainer = Trainer(
-        model=model,
-        args=training_args,
-        train_dataset=dataset,
-        data_collator=DataCollatorCTC(),
+    optimizer = torch.optim.AdamW(
+        [p for p in model.parameters() if p.requires_grad],
+        lr=args.lr, weight_decay=0.01,
     )
+    scheduler = torch.optim.lr_scheduler.OneCycleLR(
+        optimizer, max_lr=args.lr, steps_per_epoch=args.max_steps, epochs=1,
+        pct_start=0.1, anneal_strategy="linear",
+    )
+    scaler = torch.cuda.amp.GradScaler()
+    grad_accum = args.grad_accum
+    global_step = 0
 
-    trainer.train()
+    model.train()
+    print(f"Starting training: {args.max_steps} steps, batch_size={args.batch_size}, grad_accum={grad_accum}")
+
+    while global_step < args.max_steps:
+        for batch in dataloader:
+            if global_step >= args.max_steps:
+                break
+
+            with torch.cuda.amp.autocast():
+                loss, logits = compute_ctc_loss(model, batch)
+                loss = loss / grad_accum
+
+            scaler.scale(loss).backward()
+
+            if (global_step + 1) % grad_accum == 0:
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(optimizer)
+                scaler.update()
+                optimizer.zero_grad()
+                scheduler.step()
+
+            global_step += 1
+
+            if global_step % 50 == 0:
+                lr = scheduler.get_last_lr()[0]
+                print(f"step {global_step}/{args.max_steps} | loss {loss.item()*grad_accum:.4f} | lr {lr:.2e}")
+
+            if global_step % 500 == 0:
+                save_path = f"./mms-kikuyu/checkpoint-{global_step}"
+                os.makedirs(save_path, exist_ok=True)
+                model.save_pretrained(save_path)
+                processor.save_pretrained(save_path)
+                print(f"Saved checkpoint: {save_path}")
+
+    # Save final model
+    model.save_pretrained("./mms-kikuyu/final")
+    processor.save_pretrained("./mms-kikuyu/final")
+    print("Training complete. Saved to ./mms-kikuyu/final")
 
 
 if __name__ == "__main__":
