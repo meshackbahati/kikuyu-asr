@@ -121,6 +121,31 @@ def _attention_kwargs():
     return {"attn_implementation": "eager"}
 
 
+def _patch_phi4mm_peft(base_model=BASE_MODEL, token=None):
+    """Add `prepare_inputs_for_generation` expected by modern peft to Phi4MMModel.
+
+    Microsoft's remote `Phi4MMForCausalLM.__init__` calls
+    `get_peft_model(self.model, vision_lora_config, adapter_name="vision")`.
+    peft 0.22 reads `base_model.prepare_inputs_for_generation`, which the
+    remote `Phi4MMModel` does not define, so `from_pretrained` raises
+    `AttributeError`. Patch the remote class in place before loading.
+    """
+    try:
+        from transformers.dynamic_module_utils import get_class_from_dynamic_module
+
+        cls = get_class_from_dynamic_module(
+            "Phi4MMModel", base_model, trust_remote_code=True, token=token
+        )
+        if not hasattr(cls, "prepare_inputs_for_generation"):
+            def prepare_inputs_for_generation(self, *args, **kwargs):
+                return {"input_ids": args[0] if args else kwargs.get("input_ids")}
+
+            cls.prepare_inputs_for_generation = prepare_inputs_for_generation
+    except Exception as exc:
+        print("Phi4MMModel peft compatibility patch skipped: %s" % exc)
+
+
+
 def build_processor(base_model=BASE_MODEL, token=None):
     """Return the checkpoint's own ``Phi4MMProcessor``.
 
@@ -161,6 +186,7 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
     # `_check_and_adjust_attn_implementation(self.config._attn_implementation)`.
     # Otherwise the checkpoint's `_attn_implementation: "flash_attention_2"`
     # forces the lazy flash-import path.
+    _patch_phi4mm_peft(base_model, token=token)
     config = AutoConfig.from_pretrained(base_model, trust_remote_code=True, token=token)
     config._attn_implementation = "eager"
     model = AutoModelForCausalLM.from_pretrained(base_model, config=config, **kwargs, **_attention_kwargs())
@@ -333,6 +359,7 @@ def main():
         # checkpoint is reloaded and the adapter merged on top. Native model,
         # no trust_remote_code, no flash-attn.
         _flash_compat()
+        _patch_phi4mm_peft(BASE_MODEL, token=token)
         config = AutoConfig.from_pretrained(BASE_MODEL, trust_remote_code=True, token=token)
         config._attn_implementation = "eager"
         base = AutoModelForCausalLM.from_pretrained(
