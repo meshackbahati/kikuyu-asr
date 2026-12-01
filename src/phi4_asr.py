@@ -18,7 +18,7 @@ a tested trainer; run the smoke test on a 16 GB GPU before full training.
 
 Objectives served
 -----------------
-* fine tune a selected Microsoft Phi model with PEFT LoRA;
+* fine tune a selected Microsoft Phi model with PEFT LoRA on `Anv-ke/kikuyu`;
 * preserve Kikuyu tilde vowels ĩ/ũ;
 * handle tonal, dialectal and Swahili/English code-switched speech;
 * acoustic augmentation and loanword-aware KenLM rescoring are applied in the
@@ -27,7 +27,7 @@ Objectives served
 
 Usage
 -----
-    python src/phi4_asr.py train --dataset evie-8/kikuyu-data ...
+    python src/phi4_asr.py train --dataset Anv-ke/kikuyu ...
     python src/phi4_asr.py transcribe --model-dir ./phi4-kikuyu ...
 """
 
@@ -39,6 +39,7 @@ from pathlib import Path
 import torch
 
 BASE_MODEL = "microsoft/Phi-4-multimodal-instruct"
+DATASET = "Anv-ke/kikuyu"
 SAMPLING_RATE = 16000
 
 # Phi-4-multimodal marks speech with a dedicated token.
@@ -208,8 +209,8 @@ def main():
 
     train = sub.add_parser("train")
     train.add_argument("--base-model", default=BASE_MODEL)
-    train.add_argument("--dataset", default="evie-8/kikuyu-data")
-    train.add_argument("--config", default="new_duration_30s")
+    train.add_argument("--dataset", default=DATASET)
+    train.add_argument("--config", default="all", help="Anv-ke subsets: all|scripted|unscripted; not a parquet config")
     train.add_argument("--split", default="train")
     train.add_argument("--eval-split", default="dev")
     train.add_argument("--max-steps", type=int, default=2000)
@@ -279,7 +280,7 @@ if __name__ == "__main__":
     main()
 
 
-def train_phi4(base_model=BASE_MODEL, dataset="evie-8/kikuyu-data", config="new_duration_30s",
+def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
                split="train", eval_split="dev", max_steps=2000, batch_size=1, grad_accum=8,
                lr=1e-4, qlora=False, augment=False, output_dir="./phi4-kikuyu", token=None,
                num_workers=0, seed=42, hub_repo=None):
@@ -314,15 +315,25 @@ def train_phi4(base_model=BASE_MODEL, dataset="evie-8/kikuyu-data", config="new_
             login(token=token)
         except Exception:
             pass
-    raw = load_dataset(dataset, config, split=split, streaming=True, token=token or os.environ.get("HF_TOKEN"))
-    raw = raw.cast_column("audio", Audio(sampling_rate=SAMPLING_RATE))
+    hf_token = token or os.environ.get("HF_TOKEN")
+
+    if dataset == "Anv-ke/kikuyu":
+        # Original gated ANV-KE Kikuyu repo: sharded audio parquet + separate
+        # transcripts.csv, NOT a datasets parquet dataset. Custom streaming.
+        from anv import anv_stream, subsets_for
+
+        raw = anv_stream(split=split, subsets=subsets_for(config), token=hf_token)
+    else:
+        raw = load_dataset(dataset, config, split=split, streaming=True, token=hf_token)
+        raw = raw.cast_column("audio", Audio(sampling_rate=SAMPLING_RATE))
+
     raw = raw.filter(lambda ex: bool(ex.get("text")) and ex["audio"].get("array") is not None and len(ex["audio"]["array"]) > 0)
     raw = raw.shuffle(buffer_size=2000, seed=seed)
 
     if augment:
         raw = raw.map(lambda ex: _augment(ex))
 
-    stream = raw.map(lambda ex: prepare_example(ex, processor), remove_columns=raw.column_names)
+    stream = raw.map(lambda ex: prepare_example(ex, processor))
     loader = DataLoader(stream, batch_size=batch_size, collate_fn=collator, num_workers=num_workers)
 
     trainable = [p for p in model.parameters() if p.requires_grad]

@@ -24,7 +24,7 @@ uses complete sentences and no contractions.
    access. Add it as a molab secret named `HF_TOKEN`, or paste it into the
    password field in the authentication cell. Otherwise
    `os.environ["HF_TOKEN"]`. Never commit a token. Nothing is written to disk.
-4. **Dataset access.** `evie-8/kikuyu-data`, gated, accept once. See *Dataset*.
+4. **Dataset access.** `Anv-ke/kikuyu`, gated, accept once. NOT `Anv-ke/kikuyu`. See *Dataset*.
 5. **Packages.** `pip install -r requirements.txt`. `transformers<5`,
    `peft`, `accelerate`, `datasets`, `soundfile`, `soxr`, `audiomentations`,
    `jiwer`, `pandas`, `librosa`, `marimo`. `torch`
@@ -66,9 +66,7 @@ Hub repo** because persistence is limited. Treat the Hub repository as durable.
 
 ## 4. Dataset
 
-* `evie-8/kikuyu-data`, parquet, gated. Default `new_duration_30s`: scripted +
-  unscripted <=30 s, train/dev/dev_test, ~185.8 h, 116,180 train; `all`:
-  unscripted long-form ~322 h. Re-packaging of ANV-KE Kikuyu.
+* `Anv-ke/kikuyu`, gated. `src/anv.py` streams sharded audio parquet + `transcripts.csv`; splits train/dev/dev_test + held-out test; `scripted`+`unscripted`. NOT a `datasets` parquet dataset.
 * Original `Anv-ke/kikuyu`: 215 GB sharded audio + `transcripts.csv`, gated,
   splits train/dev/dev_test + held-out test; 754 h; same recordings; not the
   supported streaming source. 
@@ -109,7 +107,7 @@ Hub repo** because persistence is limited. Treat the Hub repository as durable.
    `notebooks/kikuyu_asr_molab.py`. 
 2. Attach GPU. 
 3. `HF_TOKEN` secret + accept `microsoft/Phi-4-multimodal-instruct` and
-   `evie-8/kikuyu-data`. 
+   `Anv-ke/kikuyu`. 
 4. Run cells in order: install -> auth -> dataset check -> smoke -> train ->
    transcribe. Training runs in a `subprocess` (`subprocess.Popen` streaming
    stdout); `mo.stop`, `mo.ui.run_button`, `mo.ui.dropdown`, `mo.ui.number`,

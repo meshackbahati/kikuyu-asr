@@ -24,7 +24,7 @@ flowchart LR
 | **Base Model** | `microsoft/Phi-4-multimodal-instruct` (5.6B Phi-4-mm; not MMS-300M) |
 | **Tokenizer** | Built from `facebook/mms-1b-all` vocab (MMS-300M has no tokenizer files) |
 | **Fine-Tuning** | PEFT LoRA (rank 320 audio-adapter scale; optional 4-bit QLoRA) |
-| **Training Data** | Kikuyu ANV-KE 754 h + DigiGreen 44 h; harness streams `evie-8/kikuyu-data` `new_duration_30s` (~185 h) |
+| **Training Data** | Kikuyu ANV-KE 754 h + DigiGreen 44 h; harness streams `Anv-ke/kikuyu` `scripted`+`unscripted` (~185 h) |
 | **LM Decoding** | beam search + loanword-aware KenLM n-gram rescoring |
 | **Artifact** | PEFT adapter; small deployment artifact (ONNX optional, not required) |
 | **Runtime** | molab.marimo.io, 1x16 GB GPU (96 GB available); no MMS |

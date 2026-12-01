@@ -58,8 +58,8 @@ def _(mo):
         # Kikuyu ASR on molab
 
         Fine-tunes `microsoft/Phi-4-multimodal-instruct` for Kikuyu with LoRA
-        on `evie-8/kikuyu-data` (a clean re-packaging of the African Next
-        Voices Kenya ANV-KE Kikuyu corpus). Order: **install -> authenticate
+        on `Anv-ke/kikuyu` (gated African Next Voices Kenya ANV-KE Kikuyu;
+        sharded audio + transcripts, streamed by `src/anv.py`; not MMS). Order: **install -> authenticate
         -> data check -> smoke test -> train -> evaluate -> transcribe**.
         """
     )
@@ -123,7 +123,7 @@ def _(mo, subprocess, sys, shutil, REPO, Path):
 
 @app.cell
 def _(mo):
-    mo.md("## Authentication\n\nAdd a Hugging Face token as a molab secret named `HF_TOKEN`, or paste one below. Nothing is written to disk. You must also have access to `microsoft/Phi-4-multimodal-instruct` and `evie-8/kikuyu-data`.")
+    mo.md("## Authentication\n\nAdd a Hugging Face token as a molab secret named `HF_TOKEN`, or paste one below. Nothing is written to disk. You must also have access to `microsoft/Phi-4-multimodal-instruct` and `Anv-ke/kikuyu`.")
     token_input = mo.ui.text(kind="password", label="Hugging Face token", placeholder="hf_...")
     token_input
     return (token_input,)
@@ -182,20 +182,19 @@ def _(mo):
 
 @app.cell
 def _(REPO, hf_token, mo, os, subprocess, sys, dataset):
-    # Pick a dataset source. `evie-8/kikuyu-data` is gated and is NOT
-    # `Anv-ke/kikuyu`; you must accept its terms AND pass a valid token.
+    # `Anv-ke/kikuyu` is GATED and is NOT a datasets parquet dataset.
+    # load_dataset('Anv-ke/kikuyu',...,streaming=True) cannot work; src/anv.py
+    # streams sharded audio parquet + transcripts.csv. Accept terms + valid HF_TOKEN.
     probe_src = (
-        "import os,sys\n"
+        "import os,sys;sys.path.insert(0,'src')\n"
         "from huggingface_hub import login, whoami, HfApi\n"
-        "tok = os.environ.get('HF_TOKEN') or ''\n"
+        "tok=os.environ.get('HF_TOKEN') or ''\n"
         "print('HF_TOKEN set:', bool(tok))\n"
-        "if tok:\n"
-        "    login(token=tok)\n"
-        "    print('authenticated as', whoami()['name'])\n"
-        "    print('dataset gated:', HfApi(token=tok).dataset_info('evie-8/kikuyu-data').gated)\n"
-        "from datasets import load_dataset, Audio\n"
-        f"ds = load_dataset('evie-8/kikuyu-data',{dataset.value!r},split='train',streaming=True,token=tok or None)\n"
-        "ds = ds.cast_column('audio', Audio(sampling_rate=16000))\n"
+        "if tok: login(token=tok); print('authenticated as', whoami()['name']); "
+        "print('dataset gated:', HfApi(token=tok).dataset_info('Anv-ke/kikuyu').gated)\n"
+        "from anv import anv_stream, subsets_for\n"
+        f"subs = subsets_for({dataset.value!r})\n"
+        "ds = anv_stream(split='train', subsets=subs, token=tok or None)\n"
         "for ex in ds.take(4):\n"
         "    print(ex['id'], round(ex.get('duration',0),2), repr(ex['text'][:60]), ex['audio']['array'].shape, ex['audio']['sampling_rate'])\n"
         "print('probe ok')\n"
@@ -208,12 +207,10 @@ def _(REPO, hf_token, mo, os, subprocess, sys, dataset):
     print(probe.stderr[-2000:])
     if probe.returncode != 0:
         raise RuntimeError(
-            "dataset probe failed. `evie-8/kikuyu-data` is GATED and is NOT `Anv-ke/kikuyu`. "
-            "1) accept terms at https://huggingface.co/datasets/evie-8/kikuyu-data with the SAME HF account; "
-            "2) ensure a valid HF_TOKEN secret is set and the `authenticated as ...` line printed; "
-            "3) check package versions. NOTE: `Anv-ke/kikuyu` (the source in the proposal) is separately gated "
-            "and is NOT a `datasets` parquet dataset, so `load_dataset('Anv-ke/kikuyu',...)` cannot stream it; "
-            "use the `evie-8` re-packaging."
+            "dataset probe failed. `Anv-ke/kikuyu` is GATED; accept terms at "
+            "https://huggingface.co/datasets/Anv-ke/kikuyu with the SAME account, ensure a valid HF_TOKEN "
+            "secret and `authenticated as ...`, confirm `src/anv.py` discovered mediaPathId/actualSentence|"
+            "transcript + audio columns (observed columns are printed). Splits are train/dev/dev_test, NOT validation."
         )
     mo.md("Dataset probe succeeded.")
     return
@@ -223,8 +220,8 @@ def _(REPO, hf_token, mo, os, subprocess, sys, dataset):
 def _(mo):
     mo.md("## Configuration\n\nThe proposal targets a single 16 GB GPU; batch size 1 with gradient accumulation 8 is safe, while molab's 96 GB device can raise batch size.")
     dataset = mo.ui.dropdown(
-        options={"30 s filtered (185 h, recommended)": "new_duration_30s", "long-form unscripted (322 h)": "all"},
-        value="30 s filtered (185 h, recommended)", label="Dataset configuration",
+        options={"scripted + unscripted": "all", "scripted only": "scripted", "unscripted only": "unscripted"},
+        value="scripted + unscripted", label="Anv-ke/kikuyu subsets",
     )
     max_steps = mo.ui.number(value=2000, start=50, stop=50000, step=50, label="Micro-steps")
     batch_size = mo.ui.number(value=1, start=1, stop=16, step=1, label="Batch size")
@@ -281,7 +278,7 @@ def _(train_button, mo, REPO, subprocess, sys, os, dataset, max_steps, batch_siz
     output_dir = str(REPO / "phi4-kikuyu")
     train_cmd = [
         sys.executable, "src/phi4_asr.py", "train",
-        "--dataset", "evie-8/kikuyu-data", "--config", dataset.value,
+        "--dataset", "Anv-ke/kikuyu", "--config", dataset.value,
         "--max-steps", str(int(max_steps.value)),
         "--batch-size", str(int(batch_size.value)),
         "--grad-accum", str(int(grad_accum.value)),
