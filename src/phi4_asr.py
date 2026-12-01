@@ -58,12 +58,45 @@ LORA_ALPHA = 640
 
 def build_processor(base_model=BASE_MODEL, token=None):
     """Return ``Phi4MultimodalProcessor`` for ``base_model``."""
-    from transformers import Phi4MultimodalProcessor
+    from transformers import (
+        AutoTokenizer,
+        Phi4MultimodalFeatureExtractor,
+        Phi4MultimodalImageProcessorFast,
+        Phi4MultimodalProcessor,
+    )
 
-    # Native transformers processor; NOT trust_remote_code, which would fetch
-    # Microsoft's `processing_phi4mm.py`. `microsoft/Phi-4-multimodal-instruct`
-    # is supported natively in transformers 4.57.
-    return Phi4MultimodalProcessor.from_pretrained(base_model, token=token)
+    # `Phi4MultimodalProcessor.from_pretrained` fails on this checkpoint with
+    # `AttributeError: GPT2TokenizerFast has no attribute image_token`: the
+    # repo tokenizer config is a plain GPT2TokenizerFast, while the native
+    # processor __init__ reads tokenizer.image_token/.audio_token/... . Build
+    # the native processor explicitly and add those four attributes from the
+    # checkpoint vocabulary. No trust_remote_code (that pulls Microsoft's
+    # processing_phi4mm.py with `audios=`/`input_audio_embeds`, which does not
+    # match the native model's `audio_input_features`).
+    tokenizer = AutoTokenizer.from_pretrained(base_model, token=token)
+    if not hasattr(tokenizer, "image_token"):
+        tokenizer.image_token = "<|image_1|>"
+    if not hasattr(tokenizer, "audio_token"):
+        tokenizer.audio_token = AUDIO_TOKEN
+    if not hasattr(tokenizer, "image_token_id"):
+        tokenizer.image_token_id = tokenizer.convert_tokens_to_ids(tokenizer.image_token)
+    if not hasattr(tokenizer, "audio_token_id"):
+        tokenizer.audio_token_id = tokenizer.convert_tokens_to_ids(tokenizer.audio_token)
+
+    try:
+        image_processor = Phi4MultimodalImageProcessorFast.from_pretrained(base_model, token=token)
+    except Exception:
+        image_processor = Phi4MultimodalImageProcessorFast()
+    try:
+        audio_processor = Phi4MultimodalFeatureExtractor.from_pretrained(base_model, token=token)
+    except Exception:
+        audio_processor = Phi4MultimodalFeatureExtractor()
+
+    return Phi4MultimodalProcessor(
+        image_processor=image_processor,
+        audio_processor=audio_processor,
+        tokenizer=tokenizer,
+    )
 
 
 
@@ -281,7 +314,7 @@ def main():
     if args.command == "transcribe":
         import soundfile as sf
         from peft import PeftModel
-        from transformers import Phi4MultimodalForCausalLM, Phi4MultimodalProcessor
+        from transformers import Phi4MultimodalForCausalLM
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
@@ -294,10 +327,7 @@ def main():
         )
         model = PeftModel.from_pretrained(base, args.model_dir, adapter_name="kikuyu").to(device).eval()
 
-        try:
-            processor = Phi4MultimodalProcessor.from_pretrained(args.model_dir, token=token)
-        except Exception:
-            processor = build_processor(BASE_MODEL, token=token)
+        processor = build_processor(BASE_MODEL, token=token)
 
         array, sr = sf.read(args.audio, dtype="float32")
         if array.ndim == 2:
