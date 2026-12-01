@@ -514,7 +514,18 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
     adapter_dir = output_dir / "final"
     adapter_dir.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(str(adapter_dir))
-    processor.save_pretrained(str(adapter_dir))
+    try:
+        processor.save_pretrained(str(adapter_dir))
+    except Exception as exc:
+        # Microsoft's remote `Phi4MMProcessor` lacks `audio_tokenizer`, which
+        # transformers' ProcessorMixin.save_pretrained reads. The adapter is
+        # already saved; `transcribe()` rebuilds the processor from the base
+        # checkpoint via build_processor(), so a saved processor is optional.
+        print("processor.save_pretrained skipped (%s); transcribe rebuilds it" % exc)
+        try:
+            processor.tokenizer.save_pretrained(str(adapter_dir))
+        except Exception as exc2:
+            print("tokenizer.save_pretrained skipped (%s)" % exc2)
 
     if hub_repo:
         try:
