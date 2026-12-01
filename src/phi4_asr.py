@@ -58,9 +58,12 @@ LORA_ALPHA = 640
 
 def build_processor(base_model=BASE_MODEL, token=None):
     """Return ``Phi4MultimodalProcessor`` for ``base_model``."""
-    from transformers import AutoProcessor
+    from transformers import Phi4MultimodalProcessor
 
-    return AutoProcessor.from_pretrained(base_model, trust_remote_code=True, token=token)
+    # Native transformers processor; NOT trust_remote_code, which would fetch
+    # Microsoft's `processing_phi4mm.py`. `microsoft/Phi-4-multimodal-instruct`
+    # is supported natively in transformers 4.57.
+    return Phi4MultimodalProcessor.from_pretrained(base_model, token=token)
 
 
 
@@ -103,9 +106,14 @@ def _attention_kwargs():
 def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=None, lora_rank=LORA_RANK):
     """Load Phi-4-multimodal-instruct, freeze it, attach LoRA adapters."""
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+    from transformers import BitsAndBytesConfig, Phi4MultimodalForCausalLM
 
-    kwargs = dict(trust_remote_code=True, torch_dtype=dtype, token=token)
+    # Native `Phi4MultimodalForCausalLM`, NOT `trust_remote_code`. Microsoft's
+    # `modeling_phi4mm.py` unconditionally `from flash_attn import
+    # flash_attn_func, flash_attn_varlen_func`, which raises `ImportError` when
+    # flash-attn is absent; transformers 4.57 implements Phi-4-mm natively and
+    # supports eager attention. 
+    kwargs = dict(torch_dtype=dtype, token=token)
 
     if qlora:
         kwargs["quantization_config"] = BitsAndBytesConfig(
@@ -116,7 +124,7 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
         )
 
     attn = _attention_kwargs()
-    model = AutoModelForCausalLM.from_pretrained(base_model, **kwargs, **attn)
+    model = Phi4MultimodalForCausalLM.from_pretrained(base_model, **kwargs, **attn)
     model.config.use_cache = False
     model.config._attn_implementation = "eager"
 
@@ -273,20 +281,21 @@ def main():
     if args.command == "transcribe":
         import soundfile as sf
         from peft import PeftModel
-        from transformers import AutoModelForCausalLM, AutoProcessor
+        from transformers import Phi4MultimodalForCausalLM, Phi4MultimodalProcessor
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
 
         # args.model_dir holds a PEFT adapter saved by train_phi4; the base
-        # checkpoint is reloaded and the adapter merged on top.
-        base = AutoModelForCausalLM.from_pretrained(
-            BASE_MODEL, torch_dtype=dtype, trust_remote_code=True, token=token, attn_implementation="eager"
+        # checkpoint is reloaded and the adapter merged on top. Native model,
+        # no trust_remote_code, no flash-attn.
+        base = Phi4MultimodalForCausalLM.from_pretrained(
+            BASE_MODEL, torch_dtype=dtype, token=token, attn_implementation="eager"
         )
         model = PeftModel.from_pretrained(base, args.model_dir, adapter_name="kikuyu").to(device).eval()
 
         try:
-            processor = AutoProcessor.from_pretrained(args.model_dir, trust_remote_code=True, token=token)
+            processor = Phi4MultimodalProcessor.from_pretrained(args.model_dir, token=token)
         except Exception:
             processor = build_processor(BASE_MODEL, token=token)
 
