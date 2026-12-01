@@ -241,7 +241,7 @@ def prepare_example(example, processor, user_prompt=USER_PROMPT):
     text = normalize_text(example.get("text", ""))
     prompt = prompt_for(processor, user_prompt=user_prompt)
 
-    encoded = processor(text=prompt, audios=[array], return_tensors="pt")
+    encoded = processor(text=prompt, audios=[(array, SAMPLING_RATE)], return_tensors="pt")
     target = processor.tokenizer(text + END_TOKEN, return_tensors="pt", add_special_tokens=False).input_ids[0]
 
     input_ids = torch.cat([encoded.input_ids[0], target])
@@ -321,7 +321,7 @@ def transcribe(model, processor, array, sampling_rate=SAMPLING_RATE, device=None
 
         array = soxr.resample(np.asarray(array, dtype=np.float32), sampling_rate, SAMPLING_RATE)
     prompt = prompt_for(processor, user_prompt=user_prompt)
-    inputs = processor(text=prompt, audios=[array], return_tensors="pt").to(device)
+    inputs = processor(text=prompt, audios=[(array, SAMPLING_RATE)], return_tensors="pt").to(device)
     with torch.no_grad():
         output = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
     generated = output[0][inputs["input_ids"].shape[1]:]
