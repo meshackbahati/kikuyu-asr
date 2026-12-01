@@ -9,6 +9,7 @@ transformers>=4.46,<5.0
 datasets>=3.2,<5.0
 peft>=0.14,<1.0
 accelerate>=1.2
+backoff>=2.2
 soundfile>=0.12
 soxr>=0.5
 jiwer>=3.0

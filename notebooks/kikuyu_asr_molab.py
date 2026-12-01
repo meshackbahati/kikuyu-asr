@@ -22,6 +22,7 @@ No token is written to disk. Secrets are read from the environment at run time.
 #     "datasets<5.0.0",
 #     "peft<1.0.0",
 #     "accelerate",
+#     "backoff",
 #     "soundfile",
 #     "soxr",
 #     "jiwer",
@@ -97,7 +98,7 @@ def _(mo, subprocess, sys, shutil, REPO, Path):
     if requirements.exists():
         cmd = ["uv", "pip", "install", "-r", str(requirements)]
     else:
-        packages = ["transformers<5.0.0", "datasets<5.0.0", "peft<1.0.0", "accelerate",
+        packages = ["transformers<5.0.0", "datasets<5.0.0", "peft<1.0.0", "accelerate", "backoff",
                     "soundfile", "soxr", "jiwer", "audiomentations", "librosa", "pandas"]
         cmd = ["uv", "pip", "install", *packages]
 
