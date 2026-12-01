@@ -63,12 +63,36 @@ def build_processor(base_model=BASE_MODEL, token=None):
     return AutoProcessor.from_pretrained(base_model, trust_remote_code=True, token=token)
 
 
+
+def _attention_kwargs():
+    """Return attention kwargs that never require flash-attn."""
+    import importlib.metadata as _md
+
+    if "flash_attn" not in _md.packages_distributions().get("flash_attn", []):
+        try:
+            _md.version("flash_attn")
+        except Exception:
+            # Prevent transformers' `_flash_attn_2_can_dispatch` from raising
+            # `PackageNotFoundError`; eager attention needs no flash-attn.
+            original_version = _md.version
+
+            def _safe_version(name, *args, **kwargs):
+                try:
+                    return original_version(name, *args, **kwargs)
+                except _md.PackageNotFoundError:
+                    return "0.0.0"
+
+            _md.version = _safe_version  # type: ignore[assignment]
+
+    return {"attn_implementation": "eager"}
+
+
 def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=None, lora_rank=LORA_RANK):
     """Load Phi-4-multimodal-instruct, freeze it, attach LoRA adapters."""
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from transformers import AutoModelForCausalLM, BitsAndBytesConfig
 
-    kwargs = dict(trust_remote_code=True, torch_dtype=dtype, token=token, attn_implementation="sdpa")
+    kwargs = dict(trust_remote_code=True, torch_dtype=dtype, token=token)
 
     if qlora:
         kwargs["quantization_config"] = BitsAndBytesConfig(
@@ -78,8 +102,10 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
             bnb_4bit_use_double_quant=True,
         )
 
-    model = AutoModelForCausalLM.from_pretrained(base_model, **kwargs)
+    attn = _attention_kwargs()
+    model = AutoModelForCausalLM.from_pretrained(base_model, **kwargs, **attn)
     model.config.use_cache = False
+    model.config._attn_implementation = "eager"
 
     if qlora:
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
@@ -242,7 +268,7 @@ def main():
         # args.model_dir holds a PEFT adapter saved by train_phi4; the base
         # checkpoint is reloaded and the adapter merged on top.
         base = AutoModelForCausalLM.from_pretrained(
-            BASE_MODEL, torch_dtype=dtype, trust_remote_code=True, token=token, attn_implementation="sdpa"
+            BASE_MODEL, torch_dtype=dtype, trust_remote_code=True, token=token, attn_implementation="eager"
         )
         model = PeftModel.from_pretrained(base, args.model_dir, adapter_name="kikuyu").to(device).eval()
 
