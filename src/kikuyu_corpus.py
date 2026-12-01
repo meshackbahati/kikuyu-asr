@@ -67,8 +67,14 @@ def _pick(fields, candidates):
     return None
 
 
-def read_transcripts(path):
-    """Return {normalized_id: text} from a transcripts CSV; discover columns."""
+def read_transcripts(path, subset=None):
+    """Return {normalized_id: text} from a transcripts CSV; discover columns.
+
+    The scripted CSV uses `actualSentence`; the unscripted CSV uses
+    `transcript` with a tab delimiter, and its `actualSentence` field is
+    mojibake. Unscripted rows whose `transcript` contains `?` in place of
+    diacritics are dropped rather than trained on corrupted text.
+    """
     with open(path, encoding="utf-8-sig", newline="") as handle:
         sample = handle.read(8192)
         handle.seek(0)
@@ -79,7 +85,10 @@ def read_transcripts(path):
         reader = csv.DictReader(handle, dialect=dialect)
         fields = [h.strip() for h in (reader.fieldnames or []) if h]
         id_col = _pick(fields, ID_COLUMNS)
-        text_col = _pick(fields, TEXT_COLUMNS)
+        if subset == "unscripted":
+            text_col = _pick(fields, ["transcript", "audio_transcript", "actualSentence"])
+        else:
+            text_col = _pick(fields, ["actualSentence", "actual_sentence", "transcript", "text"])
         if id_col is None or text_col is None:
             raise ValueError(
                 "could not find id/text columns in %s; observed columns: %s" % (path, fields)
@@ -88,8 +97,13 @@ def read_transcripts(path):
         for row in reader:
             key = _norm_id(row.get(id_col))
             text = (row.get(text_col) or "").strip()
-            if key and text:
-                out[key] = text
+            if not key or not text:
+                continue
+            if text.count("?") > 1:
+                # Encoding loss has replaced diacritics with `?`; do not train
+                # on a transcript whose orthography cannot be recovered.
+                continue
+            out[key] = text
         return out
 
 
@@ -160,7 +174,7 @@ def anv_stream(split="train", subsets=("scripted", "unscripted"), token=None, sh
                     DATASET, "%s/%s/files/transcripts.csv" % (split, subset),
                     repo_type="dataset", token=token,
                 )
-                transcripts = read_transcripts(csv_local)
+                transcripts = read_transcripts(csv_local, subset=subset)
             except Exception as exc:
                 print("no transcripts.csv for %s/%s: %s" % (split, subset, exc))
 
