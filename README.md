@@ -1,6 +1,6 @@
 # Kikuyu ASR — Automatic Speech Recognition for Kikuyu (Gikuyu)
 
-Fine-tunes **microsoft/Phi-4-multimodal-instruct** for Kikuyu transcription using **parameter-efficient LoRA**, integrates a **loanword-aware KenLM n-gram** rescorer for beam search, and evaluates **WER, CER and inverse real time factor**, matching the diploma proposal. Designed for a single 16 GB graphics processor (molab provides 96 GB). Not MMS-300M.
+Fine-tunes **microsoft/Phi-4-multimodal-instruct** for Kikuyu transcription using **parameter-efficient LoRA**, integrates a **loanword-aware KenLM n-gram** rescorer for beam search, and evaluates **WER, CER and inverse real time factor**, matching the proposal. Designed for a single 16 GB graphics processor (molab provides 96 GB). Not MMS-300M.
 
 > **Pipeline status.** The notebook `notebooks/kikuyu_asr_molab.py` and `src/phi4_asr.py` implement the Phi-4-mm pipeline and are structurally correct against transformers 4.57, but have **not** been executed end to end offline; run the smoke test on a GPU. `requirements.txt` lists dependencies. A separately verified wav2vec2-CTC baseline on `facebook/mms-300m` remains in `src/train.py`; it is **not** part of the proposal.
 

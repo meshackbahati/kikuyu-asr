@@ -1,4 +1,4 @@
-# Kikuyu ASR on microsoft/Phi-4-multimodal-instruct (diploma proposal pipeline).
+# Kikuyu ASR on microsoft/Phi-4-multimodal-instruct (proposal pipeline).
 #
 # The proposed system adapts a Microsoft Phi multimodal checkpoint with
 # parameter-efficient LoRA on a single 16 GB graphics processor. `torch` is

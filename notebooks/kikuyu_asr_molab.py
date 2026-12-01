@@ -1,4 +1,4 @@
-"""Kikuyu ASR on molab.marimo.io, matching the diploma proposal.
+"""Kikuyu ASR on molab.marimo.io, matching the proposal.
 
 Base model is ``microsoft/Phi-4-multimodal-instruct`` (Microsoft Phi-4
 multimodal), fine-tuned with parameter-efficient LoRA on Kikuyu speech. No

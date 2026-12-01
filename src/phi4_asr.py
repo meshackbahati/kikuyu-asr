@@ -1,7 +1,6 @@
 """LoRA fine-tuning of microsoft/Phi-4-multimodal-instruct for Kikuyu transcription.
 
-This is the pipeline that the diploma proposal in
-``docs/chapter1_chapter2_chapter3_CCS413.docx`` specifies. The proposed system
+This is the pipeline that the proposal specifies. The proposed system
 adapts a Microsoft Phi multimodal checkpoint, in practice
 ``microsoft/Phi-4-multimodal-instruct`` (5.6 billion parameters, frozen
 Phi-4-mini backbone, 80-dimensional log-Mel audio encoder, rank-320 audio
