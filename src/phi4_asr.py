@@ -140,7 +140,7 @@ def build_processor(base_model=BASE_MODEL, token=None):
 def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=None, lora_rank=LORA_RANK):
     """Load Phi-4-multimodal-instruct, freeze it, attach LoRA adapters."""
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+    from transformers import AutoConfig, AutoModelForCausalLM, BitsAndBytesConfig
 
     # The checkpoint `model_type` is `phi4mm`, not `phi4_multimodal`; native
     # `Phi4MultimodalForCausalLM` cannot parse its config. Use Microsoft's
@@ -157,8 +157,13 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
             bnb_4bit_use_double_quant=True,
         )
 
-    attn = _attention_kwargs()
-    model = AutoModelForCausalLM.from_pretrained(base_model, **kwargs, **attn)
+    # Set eager on the loaded config BEFORE the model __init__ calls
+    # `_check_and_adjust_attn_implementation(self.config._attn_implementation)`.
+    # Otherwise the checkpoint's `_attn_implementation: "flash_attention_2"`
+    # forces the lazy flash-import path.
+    config = AutoConfig.from_pretrained(base_model, trust_remote_code=True, token=token)
+    config._attn_implementation = "eager"
+    model = AutoModelForCausalLM.from_pretrained(base_model, config=config, **kwargs, **_attention_kwargs())
     model.config.use_cache = False
     model.config._attn_implementation = "eager"
 
@@ -319,7 +324,7 @@ def main():
     if args.command == "transcribe":
         import soundfile as sf
         from peft import PeftModel
-        from transformers import AutoModelForCausalLM
+        from transformers import AutoConfig, AutoModelForCausalLM
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
@@ -328,8 +333,10 @@ def main():
         # checkpoint is reloaded and the adapter merged on top. Native model,
         # no trust_remote_code, no flash-attn.
         _flash_compat()
+        config = AutoConfig.from_pretrained(BASE_MODEL, trust_remote_code=True, token=token)
+        config._attn_implementation = "eager"
         base = AutoModelForCausalLM.from_pretrained(
-            BASE_MODEL, torch_dtype=dtype, token=token, trust_remote_code=True, attn_implementation="eager"
+            BASE_MODEL, config=config, torch_dtype=dtype, token=token, trust_remote_code=True
         )
         model = PeftModel.from_pretrained(base, args.model_dir, adapter_name="kikuyu").to(device).eval()
 
