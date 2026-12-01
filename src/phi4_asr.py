@@ -307,7 +307,14 @@ def train_phi4(base_model=BASE_MODEL, dataset="evie-8/kikuyu-data", config="new_
 
     collator = Phi4DataCollator(processor.tokenizer)
 
-    raw = load_dataset(dataset, config, split=split, streaming=True, token=token)
+    if token:
+        try:
+            from huggingface_hub import login
+
+            login(token=token)
+        except Exception:
+            pass
+    raw = load_dataset(dataset, config, split=split, streaming=True, token=token or os.environ.get("HF_TOKEN"))
     raw = raw.cast_column("audio", Audio(sampling_rate=SAMPLING_RATE))
     raw = raw.filter(lambda ex: bool(ex.get("text")) and ex["audio"].get("array") is not None and len(ex["audio"]["array"]) > 0)
     raw = raw.shuffle(buffer_size=2000, seed=seed)

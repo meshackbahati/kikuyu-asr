@@ -181,24 +181,40 @@ def _(mo):
 
 
 @app.cell
-def _(REPO, hf_token, mo, os, subprocess, sys):
+def _(REPO, hf_token, mo, os, subprocess, sys, dataset):
+    # Pick a dataset source. `evie-8/kikuyu-data` is gated and is NOT
+    # `Anv-ke/kikuyu`; you must accept its terms AND pass a valid token.
+    probe_src = (
+        "import os,sys\n"
+        "from huggingface_hub import login, whoami, HfApi\n"
+        "tok = os.environ.get('HF_TOKEN') or ''\n"
+        "print('HF_TOKEN set:', bool(tok))\n"
+        "if tok:\n"
+        "    login(token=tok)\n"
+        "    print('authenticated as', whoami()['name'])\n"
+        "    print('dataset gated:', HfApi(token=tok).dataset_info('evie-8/kikuyu-data').gated)\n"
+        "from datasets import load_dataset, Audio\n"
+        f"ds = load_dataset('evie-8/kikuyu-data',{dataset.value!r},split='train',streaming=True,token=tok or None)\n"
+        "ds = ds.cast_column('audio', Audio(sampling_rate=16000))\n"
+        "for ex in ds.take(4):\n"
+        "    print(ex['id'], round(ex.get('duration',0),2), repr(ex['text'][:60]), ex['audio']['array'].shape, ex['audio']['sampling_rate'])\n"
+        "print('probe ok')\n"
+    )
     probe = subprocess.run(
-        [sys.executable, "-c",
-         "import os\n"
-         "from datasets import load_dataset, Audio\n"
-         "ds = load_dataset('evie-8/kikuyu-data','new_duration_30s',split='train',streaming=True,"
-         "token=os.environ.get('HF_TOKEN'))\n"
-         "ds = ds.cast_column('audio', Audio(sampling_rate=16000))\n"
-         "for ex in ds.take(4):\n"
-         "    print(ex['id'], round(ex.get('duration',0),2), repr(ex['text'][:60]), "
-         "ex['audio']['array'].shape, ex['audio']['sampling_rate'])\n"
-         "print('probe ok')\n"],
-        capture_output=True, text=True, env={**os.environ}, cwd=str(REPO),
+        [sys.executable, "-c", probe_src],
+        capture_output=True, text=True, env={**os.environ, "HF_TOKEN": hf_token}, cwd=str(REPO),
     )
     print(probe.stdout)
-    print(probe.stderr[-1500:])
+    print(probe.stderr[-2000:])
     if probe.returncode != 0:
-        raise RuntimeError("dataset probe failed; check token, gated access and package versions")
+        raise RuntimeError(
+            "dataset probe failed. `evie-8/kikuyu-data` is GATED and is NOT `Anv-ke/kikuyu`. "
+            "1) accept terms at https://huggingface.co/datasets/evie-8/kikuyu-data with the SAME HF account; "
+            "2) ensure a valid HF_TOKEN secret is set and the `authenticated as ...` line printed; "
+            "3) check package versions. NOTE: `Anv-ke/kikuyu` (the source in the proposal) is separately gated "
+            "and is NOT a `datasets` parquet dataset, so `load_dataset('Anv-ke/kikuyu',...)` cannot stream it; "
+            "use the `evie-8` re-packaging."
+        )
     mo.md("Dataset probe succeeded.")
     return
 
