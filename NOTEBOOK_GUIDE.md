@@ -15,8 +15,8 @@ uses complete sentences and no contractions.
 ## 2. Prerequisites
 
 1. **GPU.** A CUDA device is required in practice. The proposal's resource
-   constraint is a single 16 GB graphics processor; batch size 1 with gradient
-   accumulation 8 is safe. molab's 96 GB GPU can raise batch size. `--qlora`
+   constraint is a single 16 GB graphics processor; batch size 2 with gradient
+   accumulation 4 is safe. molab's 96 GB GPU can raise batch size. `--qlora`
    (4-bit NF4) is optional for 16 GB.
 2. **Model.** `microsoft/Phi-4-multimodal-instruct`. Not MMS-300M, not
    `facebook/*`, not Whisper. Accept any conditions on Hugging Face.

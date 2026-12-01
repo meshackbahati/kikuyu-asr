@@ -171,7 +171,7 @@ def build_processor(base_model=BASE_MODEL, token=None):
     return AutoProcessor.from_pretrained(base_model, trust_remote_code=True, token=token)
 
 
-def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=None, lora_rank=LORA_RANK):
+def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=None, lora_rank=LORA_RANK, resume=None):
     """Load Phi-4-multimodal-instruct, freeze it, attach LoRA adapters."""
     from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
     from transformers import AutoConfig, AutoModelForCausalLM, BitsAndBytesConfig
@@ -207,10 +207,19 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
     else:
         model.gradient_checkpointing_enable()
 
+    if resume:
+        # Continue from a saved adapter directory or a private Hub repo. The
+        # optimizer and scheduler are deliberately fresh; pass a lower --lr
+        # when resuming so the warmup does not disturb adapted weights.
+        model.load_adapter(str(resume), adapter_name="resume")
+        model.set_adapter("resume")
+        for name, parameter in model.named_parameters():
+            if "resume" in name:
+                parameter.requires_grad_(True)
     # Microsoft's remote Phi4MMForCausalLM already builds vision/speech LoRA
     # adapters in __init__. Wrapping it again triggers peft's "modify a model
     # for a second time" warning and adds a redundant adapter.
-    if not isinstance(model, PeftModel):
+    elif not isinstance(model, PeftModel):
         lora_config = LoraConfig(
             r=lora_rank,
             lora_alpha=2 * lora_rank,
@@ -350,13 +359,15 @@ def main():
     train.add_argument("--split", default="train")
     train.add_argument("--eval-split", default="dev")
     train.add_argument("--max-steps", type=int, default=2000)
-    train.add_argument("--batch-size", type=int, default=1)
-    train.add_argument("--grad-accum", type=int, default=8)
+    train.add_argument("--batch-size", type=int, default=2)
+    train.add_argument("--grad-accum", type=int, default=4)
     train.add_argument("--lr", type=float, default=1e-4)
     train.add_argument("--qlora", action="store_true")
     train.add_argument("--augment", action="store_true")
     train.add_argument("--hub-repo", default=HUB_REPO)
     train.add_argument("--output-dir", default="./phi4-kikuyu")
+    train.add_argument("--resume", default=None,
+                       help="saved adapter dir or Hub repo to continue from")
     train.add_argument("--save-every", type=int, default=500,
                        help="save adapter + optional Hub upload every N micro-steps")
 
@@ -413,14 +424,15 @@ def main():
         token=token,
         hub_repo=args.hub_repo,
         save_every=args.save_every,
+        resume=args.resume,
     )
     print(json.dumps(summary, indent=1, default=str))
 
 
 def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
-               split="train", eval_split="dev", max_steps=2000, batch_size=1, grad_accum=8,
+               split="train", eval_split="dev", max_steps=2000, batch_size=2, grad_accum=4,
                lr=1e-4, qlora=False, augment=False, output_dir="./phi4-kikuyu", token=None,
-               num_workers=0, seed=42, hub_repo=HUB_REPO, save_every=500):
+               num_workers=0, seed=42, hub_repo=HUB_REPO, save_every=500, resume=None):
     """Streaming LoRA fine-tuning loop.
 
     NOT executed in this environment. Follows the documented Phi-4-mm API and
@@ -440,7 +452,7 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
     dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
 
     processor = build_processor(base_model, token=token)
-    model = build_model(base_model, qlora=qlora, dtype=dtype, token=token).to(device)
+    model = build_model(base_model, qlora=qlora, dtype=dtype, token=token, resume=resume).to(device)
     model.train()
 
     collator = Phi4DataCollator(processor.tokenizer)

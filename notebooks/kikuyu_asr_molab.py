@@ -224,14 +224,15 @@ def _(mo):
         options={"scripted + unscripted": "all", "scripted only": "scripted", "unscripted only": "unscripted"},
         value="scripted + unscripted", label="Anv-ke/kikuyu subsets",
     )
-    max_steps = mo.ui.number(value=2000, start=50, stop=50000, step=50, label="Micro-steps")
-    batch_size = mo.ui.number(value=1, start=1, stop=16, step=1, label="Batch size")
-    grad_accum = mo.ui.number(value=8, start=1, stop=32, step=1, label="Gradient accumulation")
+    max_steps = mo.ui.number(value=2000, start=50, stop=200000, step=50, label="Micro-steps")
+    batch_size = mo.ui.number(value=2, start=1, stop=16, step=1, label="Batch size")
+    grad_accum = mo.ui.number(value=4, start=1, stop=32, step=1, label="Gradient accumulation")
     learning_rate = mo.ui.number(value=1e-4, start=1e-5, stop=1e-3, step=1e-5, label="Learning rate")
     augment = mo.ui.checkbox(value=True, label="Acoustic augmentation (noise + gain)")
     hub_repo = mo.ui.text(value="meshackbahati/kikuyu-phi4", label="Private Hub repo for checkpoints (default: meshackbahati/kikuyu-phi4)")
-    mo.vstack([dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hub_repo])
-    return dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hub_repo
+    resume = mo.ui.text(label="Resume adapter (optional: adapter dir or Hub repo)", placeholder="meshackbahati/kikuyu-phi4")
+    mo.vstack([dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hub_repo, resume])
+    return dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hub_repo, resume
 
 
 @app.cell
@@ -272,7 +273,7 @@ def _(mo, dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hu
 
 @app.cell
 def _(train_button, mo, REPO, subprocess, sys, os, dataset, max_steps, batch_size, grad_accum,
-      learning_rate, augment, hub_repo, hf_token):
+      learning_rate, augment, hub_repo, resume, hf_token):
     if not train_button.value:
         mo.stop(True, mo.md("Press the training button. Sessions last at most 12 hours."))
 
@@ -285,7 +286,10 @@ def _(train_button, mo, REPO, subprocess, sys, os, dataset, max_steps, batch_siz
         "--grad-accum", str(int(grad_accum.value)),
         "--lr", str(float(learning_rate.value)),
         "--output-dir", output_dir,
+        "--save-every", "2000",
     ]
+    if resume.value.strip():
+        train_cmd += ["--resume", resume.value.strip()]
     if augment.value:
         train_cmd.append("--augment")
     hub = hub_repo.value.strip()
