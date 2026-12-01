@@ -26,8 +26,6 @@ No token is written to disk. Secrets are read from the environment at run time.
 #     "soxr",
 #     "jiwer",
 #     "audiomentations",
-#     "kenlm",
-#     "pyctcdecode",
 #     "librosa",
 #     "pandas",
 # ]
@@ -100,8 +98,7 @@ def _(mo, subprocess, sys, shutil, REPO, Path):
         cmd = ["uv", "pip", "install", "-r", str(requirements)]
     else:
         packages = ["transformers<5.0.0", "datasets<5.0.0", "peft<1.0.0", "accelerate",
-                    "soundfile", "soxr", "jiwer", "audiomentations", "kenlm",
-                    "pyctcdecode", "librosa", "pandas"]
+                    "soundfile", "soxr", "jiwer", "audiomentations", "librosa", "pandas"]
         cmd = ["uv", "pip", "install", *packages]
 
     # `--system` installs into molab's environment; drop it if the container

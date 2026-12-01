@@ -18,14 +18,20 @@ soxr>=0.5
 
 # Proposal requirements: acoustic augmentation and loanword-aware KenLM rescoring.
 audiomentations>=0.33.0
-kenlm>=0.3.1
-pyctcdecode>=0.5.0
 
 # Metrics, analysis, ablation ledger.
 jiwer>=3.0
 pandas>=2.2
 librosa>=0.10
 
+# Optional KenLM rescoring (proposal). Not in core because the `kenlm` pip
+# package has no Python 3.13 wheel (only kenlm<=0.3.0 resolves) and
+# `pyctcdecode` pins numpy==1.26.4 (cannot build on Python 3.13). Build KenLM's
+# `lmplz` from source via `bash lm/build_lm.sh`; for CTC beam search on a
+# compatible Python install separately:
+#   uv pip install kenlm==0.3.0
+#   uv pip install pyctcdecode==0.5.0 --no-deps --no-build-isolation
+# Not required by the Phi-4-mm pipeline.
 # Optional 4-bit QLoRA on a 16 GB GPU; not required on molab's 96 GB device.
 # bitsandbytes>=0.45
 

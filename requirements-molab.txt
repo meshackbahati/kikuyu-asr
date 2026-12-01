@@ -14,8 +14,8 @@ soxr>=0.5
 jiwer>=3.0
 
 # Optional, applied after the baseline WER is established:
-#   pyctcdecode>=0.5
-#   kenlm>=0.3.1
+#   kenlm==0.3.0  (no py3.13 wheel; not required by Phi-4-mm; `lm/build_lm.sh` builds lmplz from source)
+#   pyctcdecode==0.5.0  (CTC only; uv pip install ... --no-deps --no-build-isolation)
 # Optional ONNX export:
 #   onnx>=1.17
 #   onnxruntime>=1.20

@@ -27,7 +27,7 @@ uses complete sentences and no contractions.
 4. **Dataset access.** `evie-8/kikuyu-data`, gated, accept once. See *Dataset*.
 5. **Packages.** `pip install -r requirements.txt`. `transformers<5`,
    `peft`, `accelerate`, `datasets`, `soundfile`, `soxr`, `audiomentations`,
-   `kenlm`, `pyctcdecode`, `jiwer`, `pandas`, `librosa`, `marimo`. `torch`
+   `jiwer`, `pandas`, `librosa`, `marimo`. `torch`
    is preinstalled on molab; not reinstalled. No `condacolab`, no `conda run`,
    no `!` Jupyter shell syntax; shell work uses `subprocess`.
 6. **Repository.** The notebook finds `src/`, or `git clone`s
