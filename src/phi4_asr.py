@@ -65,24 +65,37 @@ def build_processor(base_model=BASE_MODEL, token=None):
 
 
 def _attention_kwargs():
-    """Return attention kwargs that never require flash-attn."""
+    """Return attention kwargs that never require flash-attn.
+
+    transformers 4.57 `_check_and_adjust_attn_implementation` calls
+    `_flash_attn_2_can_dispatch`, which (a) raises `PackageNotFoundError` if
+    `flash_attn` is not installed and (b) raises `ImportError` if its version
+    is `< 2.1.0`. `microsoft/Phi-4-multimodal-instruct` defaults to
+    `flash_attention_2`. Eager attention needs no flash-attn, so disable the
+    probe entirely and request `eager`.
+    """
     import importlib.metadata as _md
 
-    if "flash_attn" not in _md.packages_distributions().get("flash_attn", []):
+    def _no_flash(self, *args, **kwargs):
+        return False
+
+    try:
+        from transformers import Phi4MultimodalForCausalLM, PreTrainedModel
+
+        for cls in (PreTrainedModel, Phi4MultimodalForCausalLM):
+            cls._flash_attn_2_can_dispatch = _no_flash  # type: ignore[method-assign]
+    except Exception:
+        pass
+
+    original_version = _md.version
+
+    def _safe_version(name, *args, **kwargs):
         try:
-            _md.version("flash_attn")
-        except Exception:
-            # Prevent transformers' `_flash_attn_2_can_dispatch` from raising
-            # `PackageNotFoundError`; eager attention needs no flash-attn.
-            original_version = _md.version
+            return original_version(name, *args, **kwargs)
+        except _md.PackageNotFoundError:
+            return "99.0.0"
 
-            def _safe_version(name, *args, **kwargs):
-                try:
-                    return original_version(name, *args, **kwargs)
-                except _md.PackageNotFoundError:
-                    return "0.0.0"
-
-            _md.version = _safe_version  # type: ignore[assignment]
+    _md.version = _safe_version  # type: ignore[assignment]
 
     return {"attn_implementation": "eager"}
 
