@@ -210,12 +210,17 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
     if resume:
         # Continue from a saved adapter directory or a private Hub repo. The
         # optimizer and scheduler are deliberately fresh; pass a lower --lr
-        # when resuming so the warmup does not disturb adapted weights.
-        model.load_adapter(str(resume), adapter_name="resume")
-        model.set_adapter("resume")
-        for name, parameter in model.named_parameters():
-            if "resume" in name:
-                parameter.requires_grad_(True)
+        # when resuming so the warmup does not disturb adapted weights. If the
+        # repo does not exist yet, warn and start fresh instead of aborting.
+        try:
+            model.load_adapter(str(resume), adapter_name="resume", token=token)
+            model.set_adapter("resume")
+            for name, parameter in model.named_parameters():
+                if "resume" in name:
+                    parameter.requires_grad_(True)
+            print("resumed adapter from %s" % resume)
+        except Exception as exc:
+            print("resume from %s failed (%s); starting fresh" % (resume, exc))
     # Microsoft's remote Phi4MMForCausalLM already builds vision/speech LoRA
     # adapters in __init__. Wrapping it again triggers peft's "modify a model
     # for a second time" warning and adds a redundant adapter.
