@@ -356,6 +356,8 @@ def main():
     train.add_argument("--augment", action="store_true")
     train.add_argument("--hub-repo", default=None)
     train.add_argument("--output-dir", default="./phi4-kikuyu")
+    train.add_argument("--save-every", type=int, default=500,
+                       help="save adapter + optional Hub upload every N micro-steps")
 
     t = sub.add_parser("transcribe")
     t.add_argument("--model-dir", required=True)
@@ -409,6 +411,7 @@ def main():
         output_dir=args.output_dir,
         token=token,
         hub_repo=args.hub_repo,
+        save_every=args.save_every,
     )
     print(json.dumps(summary, indent=1, default=str))
 
@@ -416,7 +419,7 @@ def main():
 def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
                split="train", eval_split="dev", max_steps=2000, batch_size=1, grad_accum=8,
                lr=1e-4, qlora=False, augment=False, output_dir="./phi4-kikuyu", token=None,
-               num_workers=0, seed=42, hub_repo=None):
+               num_workers=0, seed=42, hub_repo=None, save_every=500):
     """Streaming LoRA fine-tuning loop.
 
     NOT executed in this environment. Follows the documented Phi-4-mm API and
@@ -506,6 +509,23 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
                 optimizer.zero_grad(set_to_none=True)
                 scheduler.step()
                 opt_step += 1
+
+            if save_every and micro % save_every == 0 and opt_step and micro < max_steps:
+                ckpt_dir = output_dir / ("checkpoint-%d" % micro)
+                ckpt_dir.mkdir(parents=True, exist_ok=True)
+                model.save_pretrained(str(ckpt_dir))
+                print("saved checkpoint %s" % ckpt_dir, flush=True)
+                if hub_repo:
+                    try:
+                        from huggingface_hub import HfApi
+
+                        api = HfApi(token=token)
+                        api.create_repo(hub_repo, repo_type="model", private=True, exist_ok=True)
+                        api.upload_folder(folder_path=str(ckpt_dir), repo_id=hub_repo,
+                                          repo_type="model", commit_message="checkpoint %d" % micro)
+                        print("uploaded checkpoint %d" % micro, flush=True)
+                    except Exception as exc:
+                        print("hub upload failed: %s" % exc, flush=True)
 
             if micro % 20 == 0:
                 print("step %d/%d opt %d loss %.4f lr %.2e" % (
