@@ -133,9 +133,10 @@ def _patch_phi4mm_peft(base_model=BASE_MODEL, token=None):
     try:
         from transformers.dynamic_module_utils import get_class_from_dynamic_module
 
-        cls = get_class_from_dynamic_module(
-            "Phi4MMModel", base_model, trust_remote_code=True, token=token
+        result = get_class_from_dynamic_module(
+            "modeling_phi4mm.Phi4MMModel", base_model, trust_remote_code=True, token=token
         )
+        cls = result[0] if isinstance(result, (tuple, list)) else result
         if not hasattr(cls, "prepare_inputs_for_generation"):
             def prepare_inputs_for_generation(self, *args, **kwargs):
                 return {"input_ids": args[0] if args else kwargs.get("input_ids")}
