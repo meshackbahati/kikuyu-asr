@@ -221,10 +221,10 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
             print("resumed adapter from %s" % resume)
         except Exception as exc:
             print("resume from %s failed (%s); starting fresh" % (resume, exc))
-    # Microsoft's remote Phi4MMForCausalLM already builds vision/speech LoRA
-    # adapters in __init__. Wrapping it again triggers peft's "modify a model
-    # for a second time" warning and adds a redundant adapter.
-    elif not isinstance(model, PeftModel):
+    # Ensure the result is a PeftModel even when `--resume` was given but the
+    # adapter could not be loaded (missing private repo): the earlier `elif`
+    # skipped this branch and left a bare Phi4MMForCausalLM.
+    if not isinstance(model, PeftModel):
         lora_config = LoraConfig(
             r=lora_rank,
             lora_alpha=2 * lora_rank,
@@ -234,7 +234,8 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
             target_modules=LORA_TARGET_MODULES,
         )
         model = get_peft_model(model, lora_config)
-    model.print_trainable_parameters()
+    if hasattr(model, "print_trainable_parameters"):
+        model.print_trainable_parameters()
     return model
 
 
