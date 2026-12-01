@@ -261,6 +261,11 @@ def prepare_example(example, processor, user_prompt=USER_PROMPT):
     embed_sizes = encoded.get("audio_embed_sizes")
     example_out["audio_embed_sizes"] = [int(embed_sizes[0])] if embed_sizes is not None else [1]
 
+    # `Phi4MMForCausalLM.forward` requires input_mode (LANGUAGE=0, AUDIO=1...).
+    input_mode = encoded.get("input_mode")
+    if input_mode is not None:
+        example_out["input_mode"] = [int(input_mode.reshape(-1)[0])]
+
     return example_out
 
 
@@ -284,6 +289,8 @@ class Phi4DataCollator:
         batch["input_ids"] = torch.tensor(input_ids, dtype=torch.long)
         batch["attention_mask"] = torch.tensor(attention_mask, dtype=torch.long)
         batch["labels"] = torch.tensor(labels, dtype=torch.long)
+        if "input_mode" in features[0]:
+            batch["input_mode"] = torch.tensor([f["input_mode"][0] for f in features], dtype=torch.long)
 
         if "input_audio_embeds" in features[0] or "audio_input_features" in features[0]:
             feats = [torch.tensor(f.get("input_audio_embeds", f.get("audio_input_features")), dtype=torch.float32) for f in features]
