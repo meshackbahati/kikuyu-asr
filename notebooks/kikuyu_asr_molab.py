@@ -229,7 +229,7 @@ def _(mo):
     grad_accum = mo.ui.number(value=8, start=1, stop=32, step=1, label="Gradient accumulation")
     learning_rate = mo.ui.number(value=1e-4, start=1e-5, stop=1e-3, step=1e-5, label="Learning rate")
     augment = mo.ui.checkbox(value=True, label="Acoustic augmentation (noise + gain)")
-    hub_repo = mo.ui.text(label="Private Hub repo for checkpoints (optional)", placeholder="username/kikuyu-phi4")
+    hub_repo = mo.ui.text(value="meshackbahati/kikuyu-phi4", label="Private Hub repo for checkpoints (default: meshackbahati/kikuyu-phi4)")
     mo.vstack([dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hub_repo])
     return dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hub_repo
 

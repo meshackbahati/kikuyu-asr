@@ -48,6 +48,7 @@ if _LOCAL_SRC not in sys.path:
 
 BASE_MODEL = "microsoft/Phi-4-multimodal-instruct"
 DATASET = "Anv-ke/kikuyu"
+HUB_REPO = "meshackbahati/kikuyu-phi4"
 SAMPLING_RATE = 16000
 
 # Phi-4-multimodal marks speech with a dedicated token.
@@ -354,7 +355,7 @@ def main():
     train.add_argument("--lr", type=float, default=1e-4)
     train.add_argument("--qlora", action="store_true")
     train.add_argument("--augment", action="store_true")
-    train.add_argument("--hub-repo", default=None)
+    train.add_argument("--hub-repo", default=HUB_REPO)
     train.add_argument("--output-dir", default="./phi4-kikuyu")
     train.add_argument("--save-every", type=int, default=500,
                        help="save adapter + optional Hub upload every N micro-steps")
@@ -419,7 +420,7 @@ def main():
 def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
                split="train", eval_split="dev", max_steps=2000, batch_size=1, grad_accum=8,
                lr=1e-4, qlora=False, augment=False, output_dir="./phi4-kikuyu", token=None,
-               num_workers=0, seed=42, hub_repo=None, save_every=500):
+               num_workers=0, seed=42, hub_repo=HUB_REPO, save_every=500):
     """Streaming LoRA fine-tuning loop.
 
     NOT executed in this environment. Follows the documented Phi-4-mm API and
