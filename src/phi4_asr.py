@@ -399,10 +399,6 @@ def main():
     print(json.dumps(summary, indent=1, default=str))
 
 
-if __name__ == "__main__":
-    main()
-
-
 def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
                split="train", eval_split="dev", max_steps=2000, batch_size=1, grad_accum=8,
                lr=1e-4, qlora=False, augment=False, output_dir="./phi4-kikuyu", token=None,
@@ -535,3 +531,7 @@ def _augment(example):
     array = (array * rng.uniform(0.85, 1.15)).clip(-1.0, 1.0).astype(np.float32)
     audio["array"] = array
     return {**example, "audio": audio}
+
+
+if __name__ == "__main__":
+    main()
