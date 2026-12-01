@@ -251,7 +251,7 @@ def _(smoke, mo, REPO, subprocess, sys, os, hf_token):
         [sys.executable, "-c",
          "import os,sys;sys.path.insert(0,'src');from phi4_asr import build_model,build_processor;"
          "p=build_processor(token=os.environ.get('HF_TOKEN'));m=build_model(token=os.environ.get('HF_TOKEN'));"
-         "print('model ok');print('audio token',p.audio_token)"],
+         "print('model ok');print('audio token',getattr(p,'audio_token','<|audio_1|>'))"],
         cwd=str(REPO), env={**os.environ}, capture_output=True, text=True,
     )
     print(_res.stdout[-3000:])

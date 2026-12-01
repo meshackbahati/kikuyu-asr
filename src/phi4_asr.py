@@ -165,7 +165,7 @@ def build_processor(base_model=BASE_MODEL, token=None):
 
 def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=None, lora_rank=LORA_RANK):
     """Load Phi-4-multimodal-instruct, freeze it, attach LoRA adapters."""
-    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
     from transformers import AutoConfig, AutoModelForCausalLM, BitsAndBytesConfig
 
     # The checkpoint `model_type` is `phi4mm`, not `phi4_multimodal`; native
@@ -199,15 +199,19 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
     else:
         model.gradient_checkpointing_enable()
 
-    lora_config = LoraConfig(
-        r=lora_rank,
-        lora_alpha=2 * lora_rank,
-        lora_dropout=0.05,
-        bias="none",
-        task_type="CAUSAL_LM",
-        target_modules=LORA_TARGET_MODULES,
-    )
-    model = get_peft_model(model, lora_config)
+    # Microsoft's remote Phi4MMForCausalLM already builds vision/speech LoRA
+    # adapters in __init__. Wrapping it again triggers peft's "modify a model
+    # for a second time" warning and adds a redundant adapter.
+    if not isinstance(model, PeftModel):
+        lora_config = LoraConfig(
+            r=lora_rank,
+            lora_alpha=2 * lora_rank,
+            lora_dropout=0.05,
+            bias="none",
+            task_type="CAUSAL_LM",
+            target_modules=LORA_TARGET_MODULES,
+        )
+        model = get_peft_model(model, lora_config)
     model.print_trainable_parameters()
     return model
 
