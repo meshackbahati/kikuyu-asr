@@ -66,6 +66,7 @@ def _flash_compat():
     install inert stubs, so neither import nor the `flash_attention_2` config
     default can fail. Attention is eager; nothing calls flash at runtime.
     """
+    import importlib.machinery
     import sys
     import types
 
@@ -78,9 +79,11 @@ def _flash_compat():
         raise RuntimeError("flash-attn stub called; Phi-4-mm uses eager attention")
 
     flash = types.ModuleType("flash_attn")
+    flash.__spec__ = importlib.machinery.ModuleSpec("flash_attn", loader=None)
     flash.flash_attn_func = _stub
     flash.flash_attn_varlen_func = _stub
     bert = types.ModuleType("flash_attn.bert_padding")
+    bert.__spec__ = importlib.machinery.ModuleSpec("flash_attn.bert_padding", loader=None)
     bert.index_first_axis = _stub
     bert.pad_input = _stub
     bert.unpad_input = _stub
