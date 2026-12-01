@@ -1,125 +1,134 @@
-"""
-Run inference on evaluation data with LM beam search decoding.
+"""Inference for Kikuyu CTC speech recognition.
 
-Usage:
-    python src/inference.py                            # validation split (default)
-    python src/inference.py --split test                # test split
-    python src/inference.py --max-samples 50            # first 50 samples only
-    python src/inference.py --alpha 0.6 --beta 1.0      # custom LM weights
+Single utterance:
+    python src/inference.py --model-dir ./mms-kikuyu/final_merged --audio file.wav
+
+Batch with corpus scoring is in ``src/evaluate.py``. KenLM rescoring is
+optional: pass ``--kenlm-path`` to a KenLM ``.arpa`` or ``.bin`` model built by
+``lm/build_lm.sh``. ONNX is optional: pass ``--onnx-path`` to a model exported
+by ``src/quantize.py``; audio still goes through the same processor.
 """
 
 import argparse
 import os
-import json
-import tempfile
-from huggingface_hub import login, hf_hub_download
-import pandas as pd
-import onnxruntime as ort
+from pathlib import Path
+
 import numpy as np
-from datasets import load_dataset, Audio
-from transformers import AutoFeatureExtractor, Wav2Vec2CTCTokenizer, Wav2Vec2Processor
-from pyctcdecode import build_ctcdecoder
-import json, tempfile
-from huggingface_hub import hf_hub_download
+import torch
+
+from modeling import load_for_inference
+from text import normalize_text
+from vocab import SAMPLING_RATE
+
+try:
+    import soundfile as sf
+except ImportError:  # pragma: no cover - soundfile is a declared dependency
+    sf = None
 
 
-def build_processor(model_dir="facebook/mms-300m"):
-    feature_extractor = AutoFeatureExtractor.from_pretrained(model_dir)
-    vocab_path = hf_hub_download("facebook/mms-1b-all", "vocabs/eng.txt")
-    vocab_dict = {}
-    with open(vocab_path, "r", encoding="utf-8") as f:
-        for line in f:
-            parts = line.strip().split()
-            if len(parts) == 2:
-                vocab_dict[parts[0]] = int(parts[1])
-            elif len(parts) == 1:
-                vocab_dict[parts[0]] = 0
-    vocab_list = sorted(vocab_dict.keys(), key=lambda t: vocab_dict[t], reverse=True)
-    if "|" in vocab_list:
-        vocab_list.remove("|")
-    vocab_list = ["|"] + vocab_list
-    vocab = {token: idx for idx, token in enumerate(vocab_list)}
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
-        json.dump(vocab, f)
-        tmp = f.name
-    tokenizer = Wav2Vec2CTCTokenizer(tmp, unk_token="|", pad_token="|", word_delimiter_token="|")
-    os.unlink(tmp)
-    return Wav2Vec2Processor(feature_extractor=feature_extractor, tokenizer=tokenizer)
+def load_audio_file(path, target_sr=SAMPLING_RATE):
+    """Read an audio file as mono float32 at ``target_sr``."""
+    if sf is None:
+        raise RuntimeError("soundfile is required to read audio files: pip install soundfile")
+    array, sr = sf.read(str(path), dtype="float32", always_2d=False)
+    if array.ndim == 2:
+        array = array.mean(axis=1)
+    if sr != target_sr:
+        array = resample(array, sr, target_sr)
+    return array, target_sr
 
 
-def get_decoder(processor, kenlm_path, alpha=0.6, beta=1.0):
-    return build_ctcdecoder(
-        processor.tokenizer.get_vocab(),
-        kenlm_model_path=kenlm_path,
-        alpha=alpha,
-        beta=beta,
-    )
+def resample(array, source_sr, target_sr):
+    """High-quality resampling via soxr when available, otherwise linear."""
+    try:
+        import soxr
+
+        return soxr.resample(array, source_sr, target_sr)
+    except ImportError:
+        import torch.nn.functional as F
+
+        tensor = torch.from_numpy(np.asarray(array, dtype=np.float32)).unsqueeze(0).unsqueeze(0)
+        ratio = target_sr / source_sr
+        out = F.interpolate(tensor, size=max(1, int(round(len(array) * ratio))), mode="linear", align_corners=False)
+        return out.squeeze().numpy()
 
 
-def run_inference(args):
-    processor = build_processor(args.model_dir)
+def build_lm_decoder(processor, kenlm_path, alpha=0.6, beta=1.0):
+    """Return a pyctcdecode beam-search decoder backed by KenLM."""
+    from pyctcdecode import build_ctcdecoder
 
-    sess = ort.InferenceSession(
-        args.onnx_path,
-        providers=["CPUExecutionProvider"],
-    )
+    vocab = sorted(processor.tokenizer.get_vocab(), key=processor.tokenizer.get_vocab().get)
+    return build_ctcdecoder(vocab, kenlm_model_path=kenlm_path, alpha=alpha, beta=beta)
 
-    decoder = get_decoder(processor, args.kenlm_path, args.alpha, args.beta)
 
-    eval_dataset = load_dataset(
-        "Anv-ke/kikuyu", split=args.split, streaming=True
-    )
-    if args.max_samples is not None:
-        eval_dataset = eval_dataset.take(args.max_samples)
-    eval_dataset = eval_dataset.cast_column("audio", Audio(sampling_rate=16000))
+def transcribe(model, processor, array, sampling_rate=SAMPLING_RATE, device=None, lm_decoder=None, session=None, dtype=None):
+    """Return normalized Kikuyu text for one mono 16 kHz utterance."""
+    array = np.asarray(array, dtype=np.float32)
+    if array.ndim > 1:
+        array = array.mean(axis=1)
+    if sampling_rate != SAMPLING_RATE:
+        array = resample(array, sampling_rate, SAMPLING_RATE)
 
-    # Detect ID column name — dataset may use "filename" or "id"
-    sample_first = next(iter(eval_dataset))
-    id_col = "filename" if "filename" in sample_first else "id" if "id" in sample_first else None
+    features = processor.feature_extractor(array, sampling_rate=SAMPLING_RATE, return_tensors="pt")
 
-    predictions = []
-    all_samples = list(eval_dataset) if args.max_samples else eval_dataset
-    total = len(all_samples) if isinstance(all_samples, list) else "?"
-    for i, sample in enumerate(all_samples):
-        inputs = processor(
-            sample["audio"]["array"],
-            sample["audio"]["sampling_rate"],
-            return_tensors="pt",
-        )
+    if session is not None:
+        logits = session.run(None, {"input_values": features.input_values.numpy().astype(np.float32)})[0]
+        logits = torch.from_numpy(logits)
+    else:
+        device = device or model.device
+        autocast = device.type == "cuda" and dtype in (torch.bfloat16, torch.float16)
+        with torch.no_grad(), torch.autocast(device_type="cuda", dtype=dtype or torch.float32, enabled=autocast):
+            outputs = model(input_values=features.input_values.to(device))
+        logits = outputs.logits
 
-        ort_inputs = {
-            "input_values": inputs.input_values.numpy().astype(np.float32)
-        }
-        logits = sess.run(None, ort_inputs)[0]
+    if lm_decoder is not None:
+        text = lm_decoder.decode(logits.squeeze(0).float().cpu().numpy())
+    else:
+        text = processor.tokenizer.batch_decode(logits.argmax(dim=-1).cpu())[0]
 
-        text = decoder.decode(logits.squeeze())
-        sample_id = sample[id_col] if id_col else str(i)
-        predictions.append({"id": sample_id, "text": text})
-
-        if (i + 1) % 200 == 0:
-            print(f"  {i+1}/{total} processed")
-
-    df = pd.DataFrame(predictions)
-    df.to_csv(args.output, index=False)
-    print(f"Saved {len(predictions)} predictions to {args.output}")
+    return normalize_text(text)
 
 
 def main():
-    if token := os.environ.get("HF_TOKEN"):
-        login(token=token)
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--model-dir", default="./mms-kikuyu")
-    parser.add_argument("--onnx-path", default="mms_kikuyu_int8.onnx")
-    parser.add_argument("--kenlm-path", default="data/kikuyu_3gram.arpa")
+    parser = argparse.ArgumentParser(description="Kikuyu ASR inference")
+    parser.add_argument("--model-dir", default="./mms-kikuyu/final_merged")
+    parser.add_argument("--audio", required=True, help="path to a 16 kHz mono-compatible audio file")
+    parser.add_argument("--kenlm-path", default=None)
     parser.add_argument("--alpha", type=float, default=0.6)
     parser.add_argument("--beta", type=float, default=1.0)
-    parser.add_argument("--output", default="predictions.csv")
-    parser.add_argument("--split", default="validation",
-                        help="Dataset split: train, validation, or test")
-    parser.add_argument("--max-samples", type=int, default=None)
+    parser.add_argument("--onnx-path", default=None, help="exported INT8 ONNX model")
+    parser.add_argument("--base-model", default=None)
     args = parser.parse_args()
 
-    run_inference(args)
+    token = os.environ.get("HF_TOKEN")
+    if token:
+        from huggingface_hub import login
+
+        login(token=token)
+
+    session = None
+    model = None
+    dtype = None
+
+    if args.onnx_path:
+        import onnxruntime as ort
+
+        session = ort.InferenceSession(args.onnx_path, providers=["CPUExecutionProvider"])
+        from transformers import Wav2Vec2Processor
+
+        processor = Wav2Vec2Processor.from_pretrained(args.model_dir)
+    else:
+        kwargs = {} if args.base_model is None else {"base_model": args.base_model}
+        model, processor = load_for_inference(args.model_dir, **kwargs)
+        dtype = next(model.parameters()).dtype
+
+    lm_decoder = None
+    if args.kenlm_path:
+        lm_decoder = build_lm_decoder(processor, args.kenlm_path, alpha=args.alpha, beta=args.beta)
+
+    array, sr = load_audio_file(args.audio)
+    text = transcribe(model, processor, array, sr, device=None, lm_decoder=lm_decoder, session=session, dtype=dtype)
+    print(text)
 
 
 if __name__ == "__main__":

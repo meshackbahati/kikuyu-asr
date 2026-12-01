@@ -1,6 +1,8 @@
 # Kikuyu ASR — Automatic Speech Recognition for Kikuyu (Gikuyu)
 
-Fine-tunes Meta AI's **MMS-300M** on 754 hours of Kikuyu speech using **QLoRA**, integrates a **KenLM 3-gram** language model for beam search rescoring, and targets edge deployment via **ONNX + INT8 quantization**. Designed to run on consumer GPUs (16 GB VRAM).
+Fine-tunes **microsoft/Phi-4-multimodal-instruct** for Kikuyu transcription using **parameter-efficient LoRA**, integrates a **loanword-aware KenLM n-gram** rescorer for beam search, and evaluates **WER, CER and inverse real time factor**, matching the diploma proposal. Designed for a single 16 GB graphics processor (molab provides 96 GB). Not MMS-300M.
+
+> **Pipeline status.** The notebook `notebooks/kikuyu_asr_molab.py` and `src/phi4_asr.py` implement the Phi-4-mm pipeline and are structurally correct against transformers 4.57, but have **not** been executed end to end offline; run the smoke test on a GPU. `requirements.txt` lists dependencies. A separately verified wav2vec2-CTC baseline on `facebook/mms-300m` remains in `src/train.py`; it is **not** part of the proposal.
 
 ---
 
@@ -19,13 +21,13 @@ flowchart LR
 
 | Component | Detail |
 |-----------|--------|
-| **Base Model** | `facebook/mms-300m` (300M params, wav2vec2 CTC) |
+| **Base Model** | `microsoft/Phi-4-multimodal-instruct` (5.6B Phi-4-mm; not MMS-300M) |
 | **Tokenizer** | Built from `facebook/mms-1b-all` vocab (MMS-300M has no tokenizer files) |
-| **Fine-Tuning** | QLoRA (4-bit NF4, LoRA rank 64, task_type=FEATURE_EXTRACTION) |
-| **Training Data** | 754 h Kikuyu (Anv-ke/kikuyu, gated) |
-| **LM Decoding** | KenLM 3-gram + pyctcdecode beam search |
-| **Edge Format** | ONNX with INT8 dynamic quantization (~350 MB) |
-| **Runtime** | Google Colab T4 GPU, isolated conda env `asr_env` |
+| **Fine-Tuning** | PEFT LoRA (rank 320 audio-adapter scale; optional 4-bit QLoRA) |
+| **Training Data** | Kikuyu ANV-KE 754 h + DigiGreen 44 h; harness streams `evie-8/kikuyu-data` `new_duration_30s` (~185 h) |
+| **LM Decoding** | beam search + loanword-aware KenLM n-gram rescoring |
+| **Artifact** | PEFT adapter; small deployment artifact (ONNX optional, not required) |
+| **Runtime** | molab.marimo.io, 1x16 GB GPU (96 GB available); no MMS |
 | **Dependencies** | transformers >=4.36.0,<5.0.0 (v5 breaks MMS tokenizer) |
 | **License** | MIT |
 

@@ -1,0 +1,23 @@
+# Kikuyu ASR on molab.marimo.io
+#
+# molab ships torch, numpy, marimo and other AI/ML packages. Only the packages
+# below are added; torch is deliberately not reinstalled. Install with:
+#   uv pip install --system -r requirements-molab.txt
+# or rely on the notebook's install cell, which adds only what is missing.
+
+transformers>=4.46,<5.0
+datasets>=3.2,<5.0
+peft>=0.14,<1.0
+accelerate>=1.2
+soundfile>=0.12
+soxr>=0.5
+jiwer>=3.0
+
+# Optional, applied after the baseline WER is established:
+#   pyctcdecode>=0.5
+#   kenlm>=0.3.1
+# Optional ONNX export:
+#   onnx>=1.17
+#   onnxruntime>=1.20
+# Optional 4-bit QLoRA (molab's 96 GB GPU does not require it):
+#   bitsandbytes>=0.45

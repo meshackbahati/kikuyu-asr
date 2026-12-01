@@ -1,14 +1,37 @@
-transformers>=4.36.0,<5.0.0
-peft>=0.7.0
-bitsandbytes>=0.41.0
-datasets>=3.0.0,<4.0.0
+# Kikuyu ASR on microsoft/Phi-4-multimodal-instruct (diploma proposal pipeline).
+#
+# The proposed system adapts a Microsoft Phi multimodal checkpoint with
+# parameter-efficient LoRA on a single 16 GB graphics processor. `torch` is
+# required (molab and most GPU images ship it); it is listed for completeness.
+#
+# Verified against transformers 4.57.x + peft 0.22 in this repository.
+transformers>=4.46,<5.0.0
+peft>=0.14,<1.0.0
+accelerate>=1.2
 torch>=2.6.0
-torchaudio>=2.6.0
+datasets>=3.2.0,<5.0.0
+huggingface_hub>=0.26
+
+# Audio.
+soundfile>=0.12
+soxr>=0.5
+
+# Proposal requirements: acoustic augmentation and loanword-aware KenLM rescoring.
 audiomentations>=0.33.0
-kenlm
-pyctcdecode
-onnx>=1.15.0
-onnxruntime>=1.17.0
-pandas
-accelerate
-soundfile
+kenlm>=0.3.1
+pyctcdecode>=0.5.0
+
+# Metrics, analysis, ablation ledger.
+jiwer>=3.0
+pandas>=2.2
+librosa>=0.10
+
+# Optional 4-bit QLoRA on a 16 GB GPU; not required on molab's 96 GB device.
+# bitsandbytes>=0.45
+
+# Optional ONNX export of a transcription artifact (not required by the proposal).
+# onnx>=1.17
+# onnxruntime>=1.20
+
+# marimo notebook on molab.
+marimo>=0.17
