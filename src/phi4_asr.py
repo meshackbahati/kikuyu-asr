@@ -36,8 +36,15 @@ import json
 import os
 from pathlib import Path
 
+import sys
+from pathlib import Path
+
 import numpy as np
 import torch
+
+_LOCAL_SRC = str(Path(__file__).resolve().parent)
+if _LOCAL_SRC not in sys.path:
+    sys.path.insert(0, _LOCAL_SRC)
 
 BASE_MODEL = "microsoft/Phi-4-multimodal-instruct"
 DATASET = "Anv-ke/kikuyu"
@@ -439,7 +446,7 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
     if dataset == "Anv-ke/kikuyu":
         # Original gated ANV-KE Kikuyu repo: sharded audio parquet + separate
         # transcripts.csv, NOT a datasets parquet dataset. Custom streaming.
-        from anv import anv_stream, subsets_for
+        from kikuyu_corpus import anv_stream, subsets_for
 
         raw = anv_stream(split=split, subsets=subsets_for(config), token=hf_token)
     else:

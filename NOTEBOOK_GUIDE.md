@@ -72,7 +72,7 @@ Hub repo** because persistence is limited. Treat the Hub repository as durable.
 
 ## 4. Dataset
 
-* `Anv-ke/kikuyu`, gated. `src/anv.py` streams sharded audio parquet + `transcripts.csv`; splits train/dev/dev_test + held-out test; `scripted`+`unscripted`. NOT a `datasets` parquet dataset.
+* `Anv-ke/kikuyu`, gated. `src/kikuyu_corpus.py` streams sharded audio parquet + `transcripts.csv`; splits train/dev/dev_test + held-out test; `scripted`+`unscripted`. NOT a `datasets` parquet dataset.
 * Original `Anv-ke/kikuyu`: 215 GB sharded audio + `transcripts.csv`, gated,
   splits train/dev/dev_test + held-out test; 754 h; same recordings; not the
   supported streaming source. 

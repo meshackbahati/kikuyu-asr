@@ -60,7 +60,7 @@ def _(mo):
 
         Fine-tunes `microsoft/Phi-4-multimodal-instruct` for Kikuyu with LoRA
         on `Anv-ke/kikuyu` (gated African Next Voices Kenya ANV-KE Kikuyu;
-        sharded audio + transcripts, streamed by `src/anv.py`; not MMS). Order: **install -> authenticate
+        sharded audio + transcripts, streamed by `src/kikuyu_corpus.py`; not MMS). Order: **install -> authenticate
         -> data check -> smoke test -> train -> evaluate -> transcribe**.
         """
     )
@@ -184,7 +184,7 @@ def _(mo):
 @app.cell
 def _(REPO, hf_token, mo, os, subprocess, sys, dataset):
     # `Anv-ke/kikuyu` is GATED and is NOT a datasets parquet dataset.
-    # load_dataset('Anv-ke/kikuyu',...,streaming=True) cannot work; src/anv.py
+    # load_dataset('Anv-ke/kikuyu',...,streaming=True) cannot work; src/kikuyu_corpus.py
     # streams sharded audio parquet + transcripts.csv. Accept terms + valid HF_TOKEN.
     probe_src = (
         "import os,sys;sys.path.insert(0,'src')\n"
@@ -193,7 +193,7 @@ def _(REPO, hf_token, mo, os, subprocess, sys, dataset):
         "print('HF_TOKEN set:', bool(tok))\n"
         "if tok: login(token=tok); print('authenticated as', whoami()['name']); "
         "print('dataset gated:', HfApi(token=tok).dataset_info('Anv-ke/kikuyu').gated)\n"
-        "from anv import anv_stream, subsets_for\n"
+        "from kikuyu_corpus import anv_stream, subsets_for\n"
         f"subs = subsets_for({dataset.value!r})\n"
         "ds = anv_stream(split='train', subsets=subs, token=tok or None)\n"
         "for ex in ds.take(4):\n"
@@ -210,7 +210,7 @@ def _(REPO, hf_token, mo, os, subprocess, sys, dataset):
         raise RuntimeError(
             "dataset probe failed. `Anv-ke/kikuyu` is GATED; accept terms at "
             "https://huggingface.co/datasets/Anv-ke/kikuyu with the SAME account, ensure a valid HF_TOKEN "
-            "secret and `authenticated as ...`, confirm `src/anv.py` discovered mediaPathId/actualSentence|"
+            "secret and `authenticated as ...`, confirm `src/kikuyu_corpus.py` discovered mediaPathId/actualSentence|"
             "transcript + audio columns (observed columns are printed). Splits are train/dev/dev_test, NOT validation."
         )
     mo.md("Dataset probe succeeded.")
