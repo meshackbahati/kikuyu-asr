@@ -1,6 +1,6 @@
 # Kikuyu ASR — Automatic Speech Recognition for Kikuyu (Gikuyu)
 
-Fine-tunes **microsoft/Phi-4-multimodal-instruct** for Kikuyu transcription using **parameter-efficient LoRA**, integrates a **loanword-aware KenLM n-gram** rescorer for beam search, and evaluates **WER, CER and inverse real time factor**, matching the proposal. Designed for a single 16 GB graphics processor (molab provides 96 GB). Not MMS-300M.
+Fine-tunes **microsoft/Phi-4-multimodal-instruct** for Kikuyu transcription using **parameter-efficient LoRA**, integrates a **loanword-aware KenLM n-gram** rescorer for beam search, and evaluates **WER, CER and inverse real time factor**, matching the proposal. Designed for a single 16 GB graphics processor (molab provides 96 GB). Not MMS-300M / not `facebook/mms-300m`.
 
 > **Pipeline status.** The notebook `notebooks/kikuyu_asr_molab.py` and `src/phi4_asr.py` implement the Phi-4-mm pipeline and are structurally correct against transformers 4.57, but have **not** been executed end to end offline; run the smoke test on a GPU. `requirements.txt` lists dependencies. A separately verified wav2vec2-CTC baseline on `facebook/mms-300m` remains in `src/train.py`; it is **not** part of the proposal.
 
@@ -10,11 +10,10 @@ Fine-tunes **microsoft/Phi-4-multimodal-instruct** for Kikuyu transcription usin
 
 ```mermaid
 flowchart LR
-    A["Audio In<br/>(16 kHz mono)"] --> B["MMS-300M<br/>wav2vec2 CTC"]
-    B --> C["Beam Search<br/>+ KenLM 3-gram"]
-    C --> D["Text Out<br/>(Kikuyu)"]
-    B -.-> E["QLoRA<br/>(rank 64)"]
-    E -.-> F["ONNX INT8<br/>(~350 MB)"]
+    A["Audio In<br/>(16 kHz mono)"] --> B["Phi-4-multimodal-instruct<br/>+ LoRA"]
+    B --> C["beam search + KenLM loanword rescoring (optional)"]
+    C --> D["Kikuyu text out"]
+    B -.-> E["PEFT LoRA adapter"]
 ```
 
 ## Overview
@@ -22,13 +21,13 @@ flowchart LR
 | Component | Detail |
 |-----------|--------|
 | **Base Model** | `microsoft/Phi-4-multimodal-instruct` (5.6B Phi-4-mm; not MMS-300M) |
-| **Tokenizer** | Built from `facebook/mms-1b-all` vocab (MMS-300M has no tokenizer files) |
+| **Tokenizer** | `microsoft/Phi-4-multimodal-instruct` (`Phi4MultimodalProcessor`, `<|audio_1|>`); not `facebook/mms-1b-all`. |
 | **Fine-Tuning** | PEFT LoRA (rank 320 audio-adapter scale; optional 4-bit QLoRA) |
-| **Training Data** | Kikuyu ANV-KE 754 h + DigiGreen 44 h; harness streams `Anv-ke/kikuyu` `scripted`+`unscripted` (~185 h) |
+| **Training Data** | Kikuyu ANV-KE 754 h + DigiGreen 44 h; harness streams `Anv-ke/kikuyu` `scripted`+`unscripted` (gated; `src/anv.py`; not `evie-8`) |
 | **LM Decoding** | beam search + loanword-aware KenLM n-gram rescoring |
 | **Artifact** | PEFT adapter; small deployment artifact (ONNX optional, not required) |
 | **Runtime** | molab.marimo.io, 1x16 GB GPU (96 GB available); no MMS |
-| **Dependencies** | transformers >=4.36.0,<5.0.0 (v5 breaks MMS tokenizer) |
+| **Dependencies** | transformers>=4.46,<5.0.0, peft, datasets, accelerate, backoff, soundfile, soxr, audiomentations, jiwer, marimo; no MMS; no flash-attn; `kenlm`/`pyctcdecode` optional |
 | **License** | MIT |
 
 ---
@@ -80,7 +79,7 @@ import condacolab; condacolab.install()
 !conda create -n asr_env python=3.10 -y
 !conda run -n asr_env pip install torch==2.6.0+cu118 torchvision==0.21.0+cu118 torchaudio==2.6.0+cu118 --index-url https://download.pytorch.org/whl/cu118 -q
 !conda run -n asr_env pip install numpy==1.26.4
-!conda run -n asr_env pip install 'transformers>=4.36.0,<5.0.0' 'datasets>=3.0.0,<4.0.0' accelerate peft bitsandbytes audiomentations pyctcdecode onnx onnxruntime pandas soundfile kenlm
+!conda run -n asr_env pip install 'transformers>=4.46.0,<5.0.0' 'datasets>=3.2.0,<5.0.0' accelerate peft bitsandbytes audiomentations backoff onnx onnxruntime pandas soundfile
 # Set your HF token (get one at https://huggingface.co/settings/tokens):
 import os; os.environ["HF_TOKEN"] = "hf_your_token_here"
 ```

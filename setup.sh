@@ -58,16 +58,16 @@ conda run -n "${ENV_NAME}" pip install \
 echo "[install] Installing all Python packages via pip..."
 conda run -n "${ENV_NAME}" pip install numpy==1.26.4
 conda run -n "${ENV_NAME}" pip install \
-    'transformers>=4.36.0,<5.0.0' 'datasets>=3.0.0,<4.0.0' accelerate \
-    peft bitsandbytes audiomentations pyctcdecode \
-    onnx onnxruntime pandas soundfile kenlm
+    'transformers>=4.46.0,<5.0.0' 'datasets>=3.2.0,<5.0.0' accelerate \
+    peft bitsandbytes audiomentations backoff \
+    onnx onnxruntime pandas soundfile
 
 # ---- Step 5: Verify ----
 echo ""
 echo "[verify] Environment '${ENV_NAME}' ready:"
 conda run -n "${ENV_NAME}" python3 --version
 conda run -n "${ENV_NAME}" python3 -c "
-import torch, transformers, bitsandbytes, kenlm, pyctcdecode, onnxruntime
+import torch, transformers, bitsandbytes, onnxruntime  # kenlm/pyctcdecode optional; no flash-attn; native Phi-4-mm
 print('All imports OK')
 print(f'PyTorch {torch.__version__}, CUDA: {torch.cuda.is_available()}')
 "

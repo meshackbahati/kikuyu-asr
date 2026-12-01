@@ -47,8 +47,10 @@ Hub repo** because persistence is limited. Treat the Hub repository as durable.
 ## 3. Model
 
 * Base: `microsoft/Phi-4-multimodal-instruct`, `Phi4MultimodalForCausalLM`,
-  `Phi4MultimodalProcessor`, `trust_remote_code=True`, bf16, `sdpa`. Frozen
-  backbone. Not MMS-300M / wav2vec2 CTC.
+  `Phi4MultimodalProcessor`, **native transformers, `trust_remote_code=False`**
+  (Microsoft's `modeling_phi4mm.py` unconditionally imports `flash_attn_func`;
+  transformers 4.57 implements Phi-4-mm natively), bf16, **`attn_implementation="eager"`, no flash-attn**
+  (`_flash_attn_2_can_dispatch -> False`, `backoff>=2.2`). Frozen backbone. Not MMS-300M / wav2vec2 CTC.
 * Adapter: `peft.LoraConfig`, `task_type="CAUSAL_LM"`, rank `r=320`
   (`LORA_RANK`; Phi-4-mm's own audio adapter is rank 320), `lora_alpha=2*r`,
   `lora_dropout=0.05`, `bias="none"`, `target_modules=["q_proj","k_proj","v_proj","o_proj"]`.
