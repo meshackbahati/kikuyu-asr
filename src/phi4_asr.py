@@ -36,6 +36,7 @@ import json
 import os
 from pathlib import Path
 
+import numpy as np
 import torch
 
 BASE_MODEL = "microsoft/Phi-4-multimodal-instruct"
@@ -57,96 +58,32 @@ LORA_ALPHA = 640
 
 
 def build_processor(base_model=BASE_MODEL, token=None):
-    """Return ``Phi4MultimodalProcessor`` for ``base_model``."""
-    from transformers import (
-        AutoTokenizer,
-        Phi4MultimodalFeatureExtractor,
-        Phi4MultimodalImageProcessorFast,
-        Phi4MultimodalProcessor,
-    )
+    """Return the checkpoint's own ``Phi4MMProcessor``.
 
-    # `Phi4MultimodalProcessor.from_pretrained` fails on this checkpoint with
-    # `AttributeError: GPT2TokenizerFast has no attribute image_token`: the
-    # repo tokenizer config is a plain GPT2TokenizerFast, while the native
-    # processor __init__ reads tokenizer.image_token/.audio_token/... . Build
-    # the native processor explicitly and add those four attributes from the
-    # checkpoint vocabulary. No trust_remote_code (that pulls Microsoft's
-    # processing_phi4mm.py with `audios=`/`input_audio_embeds`, which does not
-    # match the native model's `audio_input_features`).
-    tokenizer = AutoTokenizer.from_pretrained(base_model, token=token)
-    if not hasattr(tokenizer, "image_token"):
-        tokenizer.image_token = "<|image_1|>"
-    if not hasattr(tokenizer, "audio_token"):
-        tokenizer.audio_token = AUDIO_TOKEN
-    if not hasattr(tokenizer, "image_token_id"):
-        tokenizer.image_token_id = tokenizer.convert_tokens_to_ids(tokenizer.image_token)
-    if not hasattr(tokenizer, "audio_token_id"):
-        tokenizer.audio_token_id = tokenizer.convert_tokens_to_ids(tokenizer.audio_token)
-
-    try:
-        image_processor = Phi4MultimodalImageProcessorFast.from_pretrained(base_model, token=token)
-    except Exception:
-        image_processor = Phi4MultimodalImageProcessorFast()
-    try:
-        audio_processor = Phi4MultimodalFeatureExtractor.from_pretrained(base_model, token=token)
-    except Exception:
-        audio_processor = Phi4MultimodalFeatureExtractor()
-
-    return Phi4MultimodalProcessor(
-        image_processor=image_processor,
-        audio_processor=audio_processor,
-        tokenizer=tokenizer,
-    )
-
-
-
-def _attention_kwargs():
-    """Return attention kwargs that never require flash-attn.
-
-    transformers 4.57 `_check_and_adjust_attn_implementation` calls
-    `_flash_attn_2_can_dispatch`, which (a) raises `PackageNotFoundError` if
-    `flash_attn` is not installed and (b) raises `ImportError` if its version
-    is `< 2.1.0`. `microsoft/Phi-4-multimodal-instruct` defaults to
-    `flash_attention_2`. Eager attention needs no flash-attn, so disable the
-    probe entirely and request `eager`.
+    The checkpoint ``config.json`` has ``model_type="phi4mm"`` and a schema
+    that native ``Phi4MultimodalConfig`` cannot parse (``NoneType.items`` in
+    ``recursive_diff_dict``). Loading Phi-4-mm therefore requires
+    ``trust_remote_code=True`` for BOTH model and processor. The remote
+    processor takes ``audios=`` and emits ``input_audio_embeds``; the remote
+    model consumes exactly those names.
     """
-    import importlib.metadata as _md
+    from transformers import AutoProcessor
 
-    def _no_flash(self, *args, **kwargs):
-        return False
-
-    try:
-        from transformers import Phi4MultimodalForCausalLM, PreTrainedModel
-
-        for cls in (PreTrainedModel, Phi4MultimodalForCausalLM):
-            cls._flash_attn_2_can_dispatch = _no_flash  # type: ignore[method-assign]
-    except Exception:
-        pass
-
-    original_version = _md.version
-
-    def _safe_version(name, *args, **kwargs):
-        try:
-            return original_version(name, *args, **kwargs)
-        except _md.PackageNotFoundError:
-            return "99.0.0"
-
-    _md.version = _safe_version  # type: ignore[assignment]
-
-    return {"attn_implementation": "eager"}
+    _flash_compat()
+    return AutoProcessor.from_pretrained(base_model, trust_remote_code=True, token=token)
 
 
 def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=None, lora_rank=LORA_RANK):
     """Load Phi-4-multimodal-instruct, freeze it, attach LoRA adapters."""
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-    from transformers import BitsAndBytesConfig, Phi4MultimodalForCausalLM
+    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
 
-    # Native `Phi4MultimodalForCausalLM`, NOT `trust_remote_code`. Microsoft's
-    # `modeling_phi4mm.py` unconditionally `from flash_attn import
-    # flash_attn_func, flash_attn_varlen_func`, which raises `ImportError` when
-    # flash-attn is absent; transformers 4.57 implements Phi-4-mm natively and
-    # supports eager attention. 
-    kwargs = dict(torch_dtype=dtype, token=token)
+    # The checkpoint `model_type` is `phi4mm`, not `phi4_multimodal`; native
+    # `Phi4MultimodalForCausalLM` cannot parse its config. Use Microsoft's
+    # remote modeling code with trust_remote_code=True; `_flash_compat()`
+    # neutralises its unconditional flash_attn imports. 
+    _flash_compat()
+    kwargs = dict(torch_dtype=dtype, token=token, trust_remote_code=True)
 
     if qlora:
         kwargs["quantization_config"] = BitsAndBytesConfig(
@@ -157,7 +94,7 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
         )
 
     attn = _attention_kwargs()
-    model = Phi4MultimodalForCausalLM.from_pretrained(base_model, **kwargs, **attn)
+    model = AutoModelForCausalLM.from_pretrained(base_model, **kwargs, **attn)
     model.config.use_cache = False
     model.config._attn_implementation = "eager"
 
@@ -181,7 +118,7 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
 
 def prompt_for(processor, audio_token=None, user_prompt=USER_PROMPT):
     """Return the chat-templated prompt containing the speech token."""
-    return PROMPT_TEMPLATE.format(audio=audio_token or processor.audio_token or AUDIO_TOKEN, prompt=user_prompt)
+    return PROMPT_TEMPLATE.format(audio=audio_token or getattr(processor, "audio_token", None) or AUDIO_TOKEN, prompt=user_prompt)
 
 
 def prepare_example(example, processor, user_prompt=USER_PROMPT):
@@ -197,7 +134,7 @@ def prepare_example(example, processor, user_prompt=USER_PROMPT):
     text = normalize_text(example.get("text", ""))
     prompt = prompt_for(processor, user_prompt=user_prompt)
 
-    encoded = processor(text=prompt, audio=[array], sampling_rate=SAMPLING_RATE, return_tensors="pt")
+    encoded = processor(text=prompt, audios=[array], return_tensors="pt")
     target = processor.tokenizer(text + END_TOKEN, return_tensors="pt", add_special_tokens=False).input_ids[0]
 
     input_ids = torch.cat([encoded.input_ids[0], target])
@@ -210,7 +147,7 @@ def prepare_example(example, processor, user_prompt=USER_PROMPT):
         "labels": labels.tolist(),
     }
 
-    for key in ("audio_input_features", "audio_attention_mask"):
+    for key in ("input_audio_embeds", "audio_input_features", "audio_attention_mask"):
         value = encoded.get(key)
         if value is not None:
             example_out[key] = value[0].tolist()
@@ -241,8 +178,8 @@ class Phi4DataCollator:
         batch["attention_mask"] = torch.tensor(attention_mask, dtype=torch.long)
         batch["labels"] = torch.tensor(labels, dtype=torch.long)
 
-        if "audio_input_features" in features[0]:
-            feats = [torch.tensor(f["audio_input_features"], dtype=torch.float32) for f in features]
+        if "input_audio_embeds" in features[0] or "audio_input_features" in features[0]:
+            feats = [torch.tensor(f.get("input_audio_embeds", f.get("audio_input_features")), dtype=torch.float32) for f in features]
             # (frames, feature) -> pad frames, track sizes
             sizes = [f.shape[0] for f in feats]
             max_frames = max(sizes)
@@ -252,7 +189,7 @@ class Phi4DataCollator:
                 if f.dim() == 1:
                     f = f.unsqueeze(0)
                 padded[i, : f.shape[0], :] = f
-            batch["audio_input_features"] = padded
+            batch["input_audio_embeds"] = padded
             batch["audio_embed_sizes"] = torch.tensor(
                 [f["audio_embed_sizes"][0] if f["audio_embed_sizes"] else 1 for f in features], dtype=torch.long
             )
@@ -272,8 +209,12 @@ class Phi4DataCollator:
 def transcribe(model, processor, array, sampling_rate=SAMPLING_RATE, device=None, user_prompt=USER_PROMPT, max_new_tokens=256):
     """Greedy transcription of one mono 16 kHz utterance."""
     device = device or model.device
+    if sampling_rate != SAMPLING_RATE:
+        import soxr
+
+        array = soxr.resample(np.asarray(array, dtype=np.float32), sampling_rate, SAMPLING_RATE)
     prompt = prompt_for(processor, user_prompt=user_prompt)
-    inputs = processor(text=prompt, audio=[array], sampling_rate=sampling_rate, return_tensors="pt").to(device)
+    inputs = processor(text=prompt, audios=[array], return_tensors="pt").to(device)
     with torch.no_grad():
         output = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
     generated = output[0][inputs["input_ids"].shape[1]:]
@@ -314,7 +255,7 @@ def main():
     if args.command == "transcribe":
         import soundfile as sf
         from peft import PeftModel
-        from transformers import Phi4MultimodalForCausalLM
+        from transformers import AutoModelForCausalLM
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
@@ -322,8 +263,9 @@ def main():
         # args.model_dir holds a PEFT adapter saved by train_phi4; the base
         # checkpoint is reloaded and the adapter merged on top. Native model,
         # no trust_remote_code, no flash-attn.
-        base = Phi4MultimodalForCausalLM.from_pretrained(
-            BASE_MODEL, torch_dtype=dtype, token=token, attn_implementation="eager"
+        _flash_compat()
+        base = AutoModelForCausalLM.from_pretrained(
+            BASE_MODEL, torch_dtype=dtype, token=token, trust_remote_code=True, attn_implementation="eager"
         )
         model = PeftModel.from_pretrained(base, args.model_dir, adapter_name="kikuyu").to(device).eval()
 

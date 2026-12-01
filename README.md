@@ -21,13 +21,13 @@ flowchart LR
 | Component | Detail |
 |-----------|--------|
 | **Base Model** | `microsoft/Phi-4-multimodal-instruct` (5.6B Phi-4-mm; not MMS-300M) |
-| **Tokenizer** | `microsoft/Phi-4-multimodal-instruct` (`Phi4MultimodalProcessor`, `<|audio_1|>`); not `facebook/mms-1b-all`. |
+| **Tokenizer** | `microsoft/Phi-4-multimodal-instruct` (`Phi4MMProcessor`, `trust_remote_code=True`, `<|audio_1|>`, `audios=`, `input_audio_embeds`); not `facebook/mms-1b-all`. |
 | **Fine-Tuning** | PEFT LoRA (rank 320 audio-adapter scale; optional 4-bit QLoRA) |
 | **Training Data** | Kikuyu ANV-KE 754 h + DigiGreen 44 h; harness streams `Anv-ke/kikuyu` `scripted`+`unscripted` (gated; `src/anv.py`; not `evie-8`) |
 | **LM Decoding** | beam search + loanword-aware KenLM n-gram rescoring |
 | **Artifact** | PEFT adapter; small deployment artifact (ONNX optional, not required) |
 | **Runtime** | molab.marimo.io, 1x16 GB GPU (96 GB available); no MMS |
-| **Dependencies** | transformers>=4.46,<5.0.0, peft, datasets, accelerate, backoff, soundfile, soxr, audiomentations, jiwer, marimo; no MMS; no flash-attn; `kenlm`/`pyctcdecode` optional |
+| **Dependencies** | transformers>=4.46,<5.0.0, peft, datasets, accelerate, backoff, soundfile, soxr, audiomentations, jiwer, marimo; `trust_remote_code=True` + inert flash-attn stubs + eager attention; no MMS; `kenlm`/`pyctcdecode` optional |
 | **License** | MIT |
 
 ---
