@@ -57,6 +57,67 @@ LORA_RANK = 320
 LORA_ALPHA = 640
 
 
+
+def _flash_compat():
+    """Let Microsoft's trust_remote_code Phi-4-mm modules import without flash-attn.
+
+    `vision_siglip_navit.py` imports `flash_attn_func` / `flash_attn_varlen_func`
+    only when `is_flash_attn_2_available()` is true. Force that false and also
+    install inert stubs, so neither import nor the `flash_attention_2` config
+    default can fail. Attention is eager; nothing calls flash at runtime.
+    """
+    import sys
+    import types
+
+    import transformers.utils as tu
+
+    tu.is_flash_attn_2_available = lambda *a, **k: False  # type: ignore[assignment]
+    tu.is_flash_attn_greater_or_equal_2_10 = lambda *a, **k: False  # type: ignore[assignment]
+
+    def _stub(*args, **kwargs):
+        raise RuntimeError("flash-attn stub called; Phi-4-mm uses eager attention")
+
+    flash = types.ModuleType("flash_attn")
+    flash.flash_attn_func = _stub
+    flash.flash_attn_varlen_func = _stub
+    bert = types.ModuleType("flash_attn.bert_padding")
+    bert.index_first_axis = _stub
+    bert.pad_input = _stub
+    bert.unpad_input = _stub
+    flash.bert_padding = bert
+    sys.modules.setdefault("flash_attn", flash)
+    sys.modules.setdefault("flash_attn.bert_padding", bert)
+
+
+def _attention_kwargs():
+    """Return attention kwargs that never require flash-attn."""
+    _flash_compat()
+    import importlib.metadata as _md
+
+    def _no_flash(self, *args, **kwargs):
+        return False
+
+    try:
+        from transformers import Phi4MultimodalForCausalLM, PreTrainedModel
+
+        for cls in (PreTrainedModel, Phi4MultimodalForCausalLM):
+            cls._flash_attn_2_can_dispatch = _no_flash  # type: ignore[method-assign]
+    except Exception:
+        pass
+
+    original_version = _md.version
+
+    def _safe_version(name, *args, **kwargs):
+        try:
+            return original_version(name, *args, **kwargs)
+        except _md.PackageNotFoundError:
+            return "0.0.0"
+
+    _md.version = _safe_version  # type: ignore[assignment]
+
+    return {"attn_implementation": "eager"}
+
+
 def build_processor(base_model=BASE_MODEL, token=None):
     """Return the checkpoint's own ``Phi4MMProcessor``.
 
