@@ -60,9 +60,9 @@ END_TOKEN = "<|end|>"
 # Keep code-switched Swahili and English as spoken; only normalize orthography.
 PAD_LABEL = -100
 
-LORA_TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj"]
-LORA_RANK = 320
-LORA_ALPHA = 640
+LORA_TARGET_MODULES = ["q_proj", "v_proj"]
+LORA_RANK = 16
+LORA_ALPHA = 32
 
 
 
@@ -574,6 +574,10 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
 
                         api = HfApi(token=token)
                         api.create_repo(hub_repo, repo_type="model", private=True, exist_ok=True)
+                        try:
+                            api.update_repo_settings(hub_repo, repo_type="model", private=True)
+                        except Exception as exc:
+                            print("could not force repo private: %s" % exc, flush=True)
                         api.upload_folder(folder_path=str(ckpt_dir), repo_id=hub_repo,
                                           repo_type="model",
                                           path_in_repo="checkpoint-%d" % micro,
@@ -608,6 +612,10 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
 
             api = HfApi(token=token)
             api.create_repo(hub_repo, repo_type="model", private=True, exist_ok=True)
+            try:
+                api.update_repo_settings(hub_repo, repo_type="model", private=True)
+            except Exception as exc:
+                print("could not force repo private: %s" % exc, flush=True)
             api.upload_folder(folder_path=str(adapter_dir), repo_id=hub_repo, repo_type="model")
         except Exception as exc:
             print("hub upload failed: %s" % exc)
