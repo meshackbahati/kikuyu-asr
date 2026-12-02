@@ -572,7 +572,9 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
                         api = HfApi(token=token)
                         api.create_repo(hub_repo, repo_type="model", private=True, exist_ok=True)
                         api.upload_folder(folder_path=str(ckpt_dir), repo_id=hub_repo,
-                                          repo_type="model", commit_message="checkpoint %d" % micro)
+                                          repo_type="model",
+                                          path_in_repo="checkpoint-%d" % micro,
+                                          commit_message="checkpoint %d" % micro)
                         print("uploaded checkpoint %d" % micro, flush=True)
                     except Exception as exc:
                         print("hub upload failed: %s" % exc, flush=True)
