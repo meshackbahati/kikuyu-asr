@@ -137,7 +137,10 @@ def _save_adapter(model, path):
     path.mkdir(parents=True, exist_ok=True)
     selected = None
     try:
-        selected = list(model.active_adapter)
+        active = model.active_adapter
+        # PEFT returns a plain string for a single active adapter; list()
+        # would split it into characters and fail validation.
+        selected = [active] if isinstance(active, str) else list(active or [])
     except Exception:
         pass
     try:
