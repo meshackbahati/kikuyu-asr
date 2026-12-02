@@ -390,6 +390,8 @@ def main():
     train.add_argument("--grad-accum", type=int, default=4)
     train.add_argument("--lr", type=float, default=1e-4)
     train.add_argument("--qlora", action="store_true")
+    train.add_argument("--lora-rank", type=int, default=LORA_RANK,
+                       help="must match the adapter being resumed (old checkpoints used 320)")
     train.add_argument("--augment", action="store_true")
     train.add_argument("--hub-repo", default=HUB_REPO)
     train.add_argument("--output-dir", default="./phi4-kikuyu")
@@ -446,6 +448,7 @@ def main():
         grad_accum=args.grad_accum,
         lr=args.lr,
         qlora=args.qlora,
+        lora_rank=args.lora_rank,
         augment=args.augment,
         output_dir=args.output_dir,
         token=token,
@@ -459,7 +462,7 @@ def main():
 def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
                split="train", eval_split="dev", max_steps=2000, batch_size=2, grad_accum=4,
                lr=1e-4, qlora=False, augment=False, output_dir="./phi4-kikuyu", token=None,
-               num_workers=0, seed=42, hub_repo=HUB_REPO, save_every=500, resume=None):
+               num_workers=0, seed=42, hub_repo=HUB_REPO, save_every=500, resume=None, lora_rank=LORA_RANK):
     """Streaming LoRA fine-tuning loop.
 
     NOT executed in this environment. Follows the documented Phi-4-mm API and
@@ -479,7 +482,7 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
     dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
 
     processor = build_processor(base_model, token=token)
-    model = build_model(base_model, qlora=qlora, dtype=dtype, token=token, resume=resume).to(device)
+    model = build_model(base_model, qlora=qlora, dtype=dtype, token=token, resume=resume, lora_rank=lora_rank).to(device)
     model.train()
 
     collator = Phi4DataCollator(processor.tokenizer)
