@@ -167,6 +167,8 @@ def anv_stream(split="train", subsets=("scripted", "unscripted"), token=None, sh
     fs = HfFileSystem(token=token)
 
     def generate():
+        bad_audio = 0
+
         for subset in subsets:
             transcripts = {}
             try:
@@ -197,7 +199,16 @@ def anv_stream(split="train", subsets=("scripted", "unscripted"), token=None, sh
                                 raise ValueError(
                                     "no audio column in shard %s; observed: %s" % (shard, schema_names)
                                 )
-                            array, orig_sr, raw_path = _decode_audio(row[audio_col])
+                            try:
+                                array, orig_sr, raw_path = _decode_audio(row[audio_col])
+                            except Exception as exc:
+                                # Some shards contain audio encoded in a codec
+                                # libsndfile cannot open. Skip them rather than
+                                # aborting a multi-hour training run.
+                                bad_audio += 1
+                                if bad_audio <= 10 or bad_audio % 100 == 0:
+                                    print("skipping undecodable audio (%d): %s" % (bad_audio, exc), flush=True)
+                                continue
 
                             ident = _norm_id(row.get(id_col)) if id_col else ""
                             if not ident and raw_path:

@@ -129,6 +129,24 @@ def _attention_kwargs():
     return {"attn_implementation": "eager"}
 
 
+def _save_adapter(model, path):
+    """Save only active adapters; a full PeftModel save writes several GB."""
+    from pathlib import Path
+
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    selected = None
+    try:
+        selected = list(model.active_adapter)
+    except Exception:
+        pass
+    try:
+        model.save_pretrained(str(path), selected_adapters=selected)
+    except TypeError:
+        model.save_pretrained(str(path))
+
+
+
 def _patch_phi4mm_peft(base_model=BASE_MODEL, token=None):
     """Add `prepare_inputs_for_generation` expected by modern peft to Phi4MMModel.
 
@@ -532,7 +550,7 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
             if save_every and micro % save_every == 0 and opt_step and micro < max_steps:
                 ckpt_dir = output_dir / ("checkpoint-%d" % micro)
                 ckpt_dir.mkdir(parents=True, exist_ok=True)
-                model.save_pretrained(str(ckpt_dir))
+                _save_adapter(model, ckpt_dir)
                 print("saved checkpoint %s" % ckpt_dir, flush=True)
                 if hub_repo:
                     try:
@@ -552,7 +570,7 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
 
     adapter_dir = output_dir / "final"
     adapter_dir.mkdir(parents=True, exist_ok=True)
-    model.save_pretrained(str(adapter_dir))
+    _save_adapter(model, adapter_dir)
     try:
         processor.save_pretrained(str(adapter_dir))
     except Exception as exc:
