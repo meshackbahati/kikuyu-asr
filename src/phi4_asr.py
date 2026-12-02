@@ -512,15 +512,28 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
     trainable = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01, betas=(0.9, 0.98))
 
-    total_opt_steps = max(1, max_steps // max(1, grad_accum))
+    # Derive the completed step count from a `checkpoint-N` resume directory
+    # so a resumed run continues absolute step numbering and does not overwrite
+    # earlier checkpoints. `--max-steps` remains the absolute target.
+    start_step = 0
+    if resume:
+        try:
+            name = Path(str(resume)).name
+            if name.startswith("checkpoint-"):
+                start_step = int(name.split("-")[-1])
+        except Exception:
+            start_step = 0
+
+    remaining = max(1, max_steps - start_step)
+    total_opt_steps = max(1, remaining // max(1, grad_accum))
     scheduler = torch.optim.lr_scheduler.OneCycleLR(
         optimizer, max_lr=lr, total_steps=total_opt_steps, pct_start=0.03, anneal_strategy="cos",
         div_factor=10.0, final_div_factor=100.0,
     )
 
     use_amp = device.type == "cuda"
-    micro = 0
-    opt_step = 0
+    micro = start_step
+    opt_step = start_step // max(1, grad_accum)
     started = time.time()
     optimizer.zero_grad(set_to_none=True)
 
