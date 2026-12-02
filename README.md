@@ -6,6 +6,8 @@ Fine-tunes **microsoft/Phi-4-multimodal-instruct** for Kikuyu transcription usin
 
 ---
 
+The [model card](MODEL_CARD.md) records the base model, data, training procedure, evaluation status and known limitations.
+
 ## Pipeline
 
 ```mermaid
