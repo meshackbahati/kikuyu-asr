@@ -41,8 +41,9 @@ Verified against molab docs: 4 CPUs, 32 GB RAM by default; NVIDIA RTX Pro
 session limit; 90-minute idle shutdown; marimo package manager installs on
 import or from the package sidebar; persistent storage is limited, only files
 uploaded through the sidebar or cached with `mo.persistent_cache` are persisted;
-remote storage (Google Drive, Hugging Face, S3) is available. **Set a private
-Hub repo** because persistence is limited. Treat the Hub repository as durable.
+remote storage (Google Drive, Hugging Face, S3) is available. **Set a
+Hub repo** because persistence is limited. The account has reached its private
+storage limit, so the repo is created public. Treat the Hub repository as durable.
 
 ## 3. Model
 

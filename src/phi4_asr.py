@@ -229,7 +229,7 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
         model.gradient_checkpointing_enable()
 
     if resume:
-        # Continue from a saved adapter directory or a private Hub repo. The
+        # Continue from a saved adapter directory or a Hub repo. The
         # optimizer and scheduler are deliberately fresh; pass a lower --lr
         # when resuming so the warmup does not disturb adapted weights. If the
         # repo does not exist yet, warn and start fresh instead of aborting.
@@ -243,7 +243,7 @@ def build_model(base_model=BASE_MODEL, qlora=False, dtype=torch.bfloat16, token=
         except Exception as exc:
             print("resume from %s failed (%s); starting fresh" % (resume, exc))
     # Ensure the result is a PeftModel even when `--resume` was given but the
-    # adapter could not be loaded (missing private repo): the earlier `elif`
+    # adapter could not be loaded (missing repo): the earlier `elif`
     # skipped this branch and left a bare Phi4MMForCausalLM.
     if not isinstance(model, PeftModel):
         lora_config = LoraConfig(
@@ -576,11 +576,7 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
                         from huggingface_hub import HfApi
 
                         api = HfApi(token=token)
-                        api.create_repo(hub_repo, repo_type="model", private=True, exist_ok=True)
-                        try:
-                            api.update_repo_settings(hub_repo, repo_type="model", private=True)
-                        except Exception as exc:
-                            print("could not force repo private: %s" % exc, flush=True)
+                        api.create_repo(hub_repo, repo_type="model", private=False, exist_ok=True)
                         api.upload_folder(folder_path=str(ckpt_dir), repo_id=hub_repo,
                                           repo_type="model",
                                           path_in_repo="checkpoint-%d" % micro,
@@ -614,11 +610,7 @@ def train_phi4(base_model=BASE_MODEL, dataset=DATASET, config="all",
             from huggingface_hub import HfApi
 
             api = HfApi(token=token)
-            api.create_repo(hub_repo, repo_type="model", private=True, exist_ok=True)
-            try:
-                api.update_repo_settings(hub_repo, repo_type="model", private=True)
-            except Exception as exc:
-                print("could not force repo private: %s" % exc, flush=True)
+            api.create_repo(hub_repo, repo_type="model", private=False, exist_ok=True)
             api.upload_folder(folder_path=str(adapter_dir), repo_id=hub_repo, repo_type="model")
         except Exception as exc:
             print("hub upload failed: %s" % exc)

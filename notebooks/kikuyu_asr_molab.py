@@ -5,7 +5,7 @@ multimodal), fine-tuned with parameter-efficient LoRA on Kikuyu speech. No
 MMS / wav2vec2 checkpoint is used.
 
 Run cells in order. Attach a GPU using the notebook specs button. A session
-lasts at most 12 hours; checkpoints are uploaded to a private Hub repository
+lasts at most 12 hours; checkpoints are uploaded to a Hub repository
 when ``HUB_REPO`` is set, which is the only persistence molab guarantees.
 
 STATUS: this notebook wires the ``src/phi4_asr.py`` pipeline, which is
@@ -229,7 +229,7 @@ def _(mo):
     grad_accum = mo.ui.number(value=4, start=1, stop=32, step=1, label="Gradient accumulation")
     learning_rate = mo.ui.number(value=1e-4, start=1e-5, stop=1e-3, step=1e-5, label="Learning rate")
     augment = mo.ui.checkbox(value=True, label="Acoustic augmentation (noise + gain)")
-    hub_repo = mo.ui.text(value="meshackbahati/kikuyu-phi4", label="Private Hub repo for checkpoints (default: meshackbahati/kikuyu-phi4)")
+    hub_repo = mo.ui.text(value="meshackbahati/kikuyu-phi4", label="Hub repo for checkpoints (default: meshackbahati/kikuyu-phi4)")
     resume = mo.ui.text(label="Resume adapter (optional: adapter dir or Hub repo)", placeholder="meshackbahati/kikuyu-phi4")
     mo.vstack([dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hub_repo, resume])
     return dataset, max_steps, batch_size, grad_accum, learning_rate, augment, hub_repo, resume
