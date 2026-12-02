@@ -286,7 +286,7 @@ def _(train_button, mo, REPO, subprocess, sys, os, dataset, max_steps, batch_siz
         "--grad-accum", str(int(grad_accum.value)),
         "--lr", str(float(learning_rate.value)),
         "--output-dir", output_dir,
-        "--save-every", "2000",
+        "--save-every", "500",
     ]
     if resume.value.strip():
         train_cmd += ["--resume", resume.value.strip()]
