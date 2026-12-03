@@ -173,11 +173,9 @@ def anv_stream(split="train", subsets=("scripted", "unscripted"), token=None, sh
     from datasets import IterableDataset
     from huggingface_hub import HfFileSystem, hf_hub_download
 
-    token = token
-    fs = HfFileSystem(token=token)
-
     def generate():
         bad_audio = 0
+        fs = HfFileSystem(token=token)
 
         for subset in subsets:
             transcripts = {}
