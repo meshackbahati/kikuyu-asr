@@ -67,44 +67,54 @@ def _pick(fields, candidates):
     return None
 
 
+
+def _read_text_file(path):
+    data = Path(path).read_bytes()
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("latin-1")
+
+
 def read_transcripts(path, subset=None):
     """Return {normalized_id: text} from a transcripts CSV; discover columns.
 
     The scripted CSV uses `actualSentence`; the unscripted CSV uses
     `transcript` with a tab delimiter, and its `actualSentence` field is
     mojibake. Unscripted rows whose `transcript` contains `?` in place of
-    diacritics are dropped rather than trained on corrupted text.
+    diacritics are dropped rather than trained on corrupted text. The source
+    CSV is not guaranteed to be UTF-8; `_read_text_file` tries UTF-8 then
+    Latin-1.
     """
-    with open(path, encoding="utf-8-sig", newline="") as handle:
-        sample = handle.read(8192)
-        handle.seek(0)
-        try:
-            dialect = csv.Sniffer().sniff(sample, delimiters=",\t;|")
-        except csv.Error:
-            dialect = csv.excel
-        reader = csv.DictReader(handle, dialect=dialect)
-        fields = [h.strip() for h in (reader.fieldnames or []) if h]
-        id_col = _pick(fields, ID_COLUMNS)
-        if subset == "unscripted":
-            text_col = _pick(fields, ["transcript", "audio_transcript", "actualSentence"])
-        else:
-            text_col = _pick(fields, ["actualSentence", "actual_sentence", "transcript", "text"])
-        if id_col is None or text_col is None:
-            raise ValueError(
-                "could not find id/text columns in %s; observed columns: %s" % (path, fields)
-            )
-        out = {}
-        for row in reader:
-            key = _norm_id(row.get(id_col))
-            text = (row.get(text_col) or "").strip()
-            if not key or not text:
-                continue
-            if text.count("?") > 1:
-                # Encoding loss has replaced diacritics with `?`; do not train
-                # on a transcript whose orthography cannot be recovered.
-                continue
-            out[key] = text
-        return out
+    import io
+
+    text = _read_text_file(path)
+    sample = text[:8192]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",\t;|")
+    except csv.Error:
+        dialect = csv.excel
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    fields = [h.strip() for h in (reader.fieldnames or []) if h]
+    id_col = _pick(fields, ID_COLUMNS)
+    if subset == "unscripted":
+        text_col = _pick(fields, ["transcript", "audio_transcript", "actualSentence"])
+    else:
+        text_col = _pick(fields, ["actualSentence", "actual_sentence", "transcript", "text"])
+    if id_col is None or text_col is None:
+        raise ValueError(
+            "could not find id/text columns in %s; observed columns: %s" % (path, fields)
+        )
+    out = {}
+    for row in reader:
+        key = _norm_id(row.get(id_col))
+        text_value = (row.get(text_col) or "").strip()
+        if not key or not text_value:
+            continue
+        if text_value.count("?") > 1:
+            continue
+        out[key] = text_value
+    return out
 
 
 def _resample(array, sr, target=SAMPLING_RATE):
@@ -254,16 +264,17 @@ def subsets_for(config):
 
 def _read_raw_csv(path, subset):
     """Return (fields, rows) without any filtering."""
-    with open(path, encoding="utf-8-sig", newline="") as handle:
-        sample = handle.read(8192)
-        handle.seek(0)
-        try:
-            dialect = csv.Sniffer().sniff(sample, delimiters=",\t;|")
-        except csv.Error:
-            dialect = csv.excel
-        reader = csv.DictReader(handle, dialect=dialect)
-        fields = [h.strip() for h in (reader.fieldnames or []) if h]
-        rows = list(reader)
+    import io
+
+    text = _read_text_file(path)
+    sample = text[:8192]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",\t;|")
+    except csv.Error:
+        dialect = csv.excel
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    fields = [h.strip() for h in (reader.fieldnames or []) if h]
+    rows = list(reader)
     return fields, rows
 
 
