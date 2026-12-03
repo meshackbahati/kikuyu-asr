@@ -56,3 +56,9 @@ def character_error_rate(references, hypotheses):
         edits += edit_distance(reference, hypothesis)
         total += len(reference)
     return edits / total if total else 0.0
+
+def inverse_real_time_factor(audio_seconds, inference_seconds):
+    """Audio duration divided by processing time; > 1 means faster than real time."""
+    if inference_seconds <= 0:
+        raise ValueError("inference_seconds must be positive")
+    return audio_seconds / inference_seconds
