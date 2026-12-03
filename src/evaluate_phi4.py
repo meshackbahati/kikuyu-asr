@@ -30,9 +30,10 @@ def evaluate_phi4(model_dir, split="dev", config="scripted", max_samples=50,
     dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
 
     kwargs = {} if base_model is None else {"base_model": base_model}
-    from phi4_asr import BASE_MODEL, _flash_compat
+    from phi4_asr import BASE_MODEL, _flash_compat, _patch_phi4mm_peft
 
     _flash_compat()
+    _patch_phi4mm_peft(base_name, token=token)
     base_name = base_model or BASE_MODEL
     config_obj = AutoConfig.from_pretrained(base_name, trust_remote_code=True, token=token)
     config_obj._attn_implementation = "eager"
