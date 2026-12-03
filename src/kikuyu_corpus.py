@@ -247,3 +247,136 @@ def subsets_for(config):
     if c in ("new_duration_30s",):  # tolerate evie-8 style config on Anv-ke
         return ("scripted", "unscripted")
     return tuple(p.strip() for p in c.split(",") if p.strip())
+
+# ---------------------------------------------------------------------------
+# Corpus audit: count raw transcripts, usable transcripts, emitted examples
+# ---------------------------------------------------------------------------
+
+def _read_raw_csv(path, subset):
+    """Return (fields, rows) without any filtering."""
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        sample = handle.read(8192)
+        handle.seek(0)
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",\t;|")
+        except csv.Error:
+            dialect = csv.excel
+        reader = csv.DictReader(handle, dialect=dialect)
+        fields = [h.strip() for h in (reader.fieldnames or []) if h]
+        rows = list(reader)
+    return fields, rows
+
+
+def audit_transcripts(split="train", subsets=("scripted", "unscripted"), token=None):
+    """Count raw and usable transcript rows without downloading audio."""
+    from huggingface_hub import hf_hub_download
+
+    report = {"split": split, "subsets": {}, "totals": {}}
+    totals = {"raw_rows": 0, "kept": 0, "dropped_empty": 0, "dropped_question_mark": 0, "unique_ids": set()}
+
+    for subset in subsets:
+        try:
+            csv_local = hf_hub_download(
+                DATASET, "%s/%s/files/transcripts.csv" % (split, subset),
+                repo_type="dataset", token=token,
+            )
+        except Exception as exc:
+            report["subsets"][subset] = {"error": str(exc)}
+            continue
+
+        fields, rows = _read_raw_csv(csv_local, subset)
+        id_col = _pick(fields, ID_COLUMNS)
+        if subset == "unscripted":
+            text_col = _pick(fields, ["transcript", "audio_transcript", "actualSentence"])
+        else:
+            text_col = _pick(fields, ["actualSentence", "actual_sentence", "transcript", "text"])
+
+        sub = {"raw_rows": len(rows), "kept": 0, "dropped_empty": 0,
+               "dropped_question_mark": 0, "unique_ids": set(),
+               "id_column": id_col, "text_column": text_col}
+
+        for row in rows:
+            key = _norm_id(row.get(id_col)) if id_col else ""
+            text = (row.get(text_col) or "").strip() if text_col else ""
+            if key:
+                sub["unique_ids"].add(key)
+            if not text:
+                sub["dropped_empty"] += 1
+                continue
+            if text.count("?") > 1:
+                sub["dropped_question_mark"] += 1
+                continue
+            sub["kept"] += 1
+
+        for k in ("raw_rows", "kept", "dropped_empty", "dropped_question_mark"):
+            totals[k] += sub[k]
+        totals["unique_ids"] |= sub["unique_ids"]
+        sub["unique_ids"] = len(sub["unique_ids"])
+        report["subsets"][subset] = sub
+
+    totals["unique_ids"] = len(totals["unique_ids"])
+    totals["kept_minus_unique_ids"] = totals["kept"] - totals["unique_ids"]
+    report["totals"] = totals
+    return report
+
+
+def count_emitted(split="train", subsets=("scripted", "unscripted"), token=None):
+    """Stream `anv_stream` and count examples actually emitted."""
+    emitted = 0
+    for _ in anv_stream(split=split, subsets=subsets, token=token):
+        emitted += 1
+    return emitted
+
+
+def audit_corpus(split="train", subsets=("scripted", "unscripted"), token=None,
+                 scan_audio=False, micro_steps=None, batch_size=None, output_path=None):
+    """Return a corpus audit and optionally write JSON."""
+    import json
+
+    report = audit_transcripts(split=split, subsets=subsets, token=token)
+    report["scan_audio"] = scan_audio
+    report["emitted_examples"] = None
+    if scan_audio:
+        report["emitted_examples"] = count_emitted(split=split, subsets=subsets, token=token)
+
+    if micro_steps is not None and batch_size is not None:
+        report["run"] = {
+            "micro_steps": micro_steps,
+            "batch_size": batch_size,
+            "utterance_slots": micro_steps * batch_size,
+            "covers_kept_transcripts": (micro_steps * batch_size) >= report["totals"].get("kept", 0),
+            "covers_emitted": (report["emitted_examples"] is not None
+                               and (micro_steps * batch_size) >= report["emitted_examples"]),
+        }
+
+    if output_path:
+        with open(output_path, "w", encoding="utf-8") as handle:
+            json.dump(report, handle, indent=1, ensure_ascii=False, default=str)
+    return report
+
+
+def _audit_cli():
+    parser = argparse.ArgumentParser(description="Audit Anv-ke/kikuyu corpus coverage")
+    parser.add_argument("--split", default="train")
+    parser.add_argument("--config", default="all", help="all|scripted|unscripted")
+    parser.add_argument("--scan-audio", action="store_true", help="stream audio parquet and count emitted examples (slow)")
+    parser.add_argument("--micro-steps", type=int, default=None)
+    parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--output", default="corpus_audit.json")
+    args = parser.parse_args()
+
+    token = os.environ.get("HF_TOKEN")
+    subsets = subsets_for(args.config)
+    report = audit_corpus(split=args.split, subsets=subsets, token=token,
+                          scan_audio=args.scan_audio, micro_steps=args.micro_steps,
+                          batch_size=args.batch_size, output_path=args.output)
+    print(json.dumps(report, indent=1, ensure_ascii=False, default=str))
+    print("wrote %s" % args.output)
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+    import os
+
+    _audit_cli()
