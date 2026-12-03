@@ -14,7 +14,7 @@ import time
 
 import torch
 
-from kikuyu_corpus import SAMPLING_RATE, anv_stream, subsets_for
+from kikuyu_corpus import SAMPLING_RATE, anv_examples, subsets_for
 from metrics import character_error_rate, inverse_real_time_factor, word_error_rate
 from text import normalize_text
 
@@ -44,7 +44,7 @@ def evaluate_phi4(model_dir, split="dev", config="scripted", max_samples=50,
     references, hypotheses, audio_seconds_total, inference_seconds_total = [], [], 0.0, 0.0
     rows = []
 
-    stream = anv_stream(split=split, subsets=subsets_for(config), token=token)
+    stream = anv_examples(split=split, subsets=subsets_for(config), token=token)
     for i, example in enumerate(stream):
         if max_samples is not None and i >= max_samples:
             break

@@ -167,79 +167,81 @@ def _decode_audio(field):
     return array, int(sr), raw_path
 
 
+def anv_examples(split="train", subsets=("scripted", "unscripted"), token=None):
+    """Plain generator of usable examples; no `datasets`, no pickling."""
+    bad_audio = 0
+    fs = HfFileSystem(token=token)
+
+    for subset in subsets:
+        transcripts = {}
+        try:
+            csv_local = hf_hub_download(
+                DATASET, "%s/%s/files/transcripts.csv" % (split, subset),
+                repo_type="dataset", token=token,
+            )
+            transcripts = read_transcripts(csv_local, subset=subset)
+        except Exception as exc:
+            print("no transcripts.csv for %s/%s: %s" % (split, subset, exc))
+
+        root = "datasets/%s/%s/%s/audios" % (DATASET, split, subset)
+        shards = sorted(fs.glob(root + "/*.parquet"))
+        if not shards:
+            print("no audio shards at %s" % root)
+
+        for shard in shards:
+            with fs.open(shard, "rb") as handle:
+                pf = pq.ParquetFile(handle)
+                schema_names = list(pf.schema_arrow.names)
+                audio_col = _pick(schema_names, AUDIO_COLUMNS)
+                id_col = _pick(schema_names, ID_COLUMNS)
+                text_col = _pick(schema_names, TEXT_COLUMNS)
+
+                for batch in pf.iter_batches(batch_size=32):
+                    for row in batch.to_pylist():
+                        if audio_col is None:
+                            raise ValueError(
+                                "no audio column in shard %s; observed: %s" % (shard, schema_names)
+                            )
+                        try:
+                            array, orig_sr, raw_path = _decode_audio(row[audio_col])
+                        except Exception as exc:
+                            # Some shards contain audio encoded in a codec
+                            # libsndfile cannot open. Skip them rather than
+                            # aborting a multi-hour training run.
+                            bad_audio += 1
+                            if bad_audio <= 10 or bad_audio % 100 == 0:
+                                print("skipping undecodable audio (%d): %s" % (bad_audio, exc), flush=True)
+                            continue
+
+                        ident = _norm_id(row.get(id_col)) if id_col else ""
+                        if not ident and raw_path:
+                            ident = _norm_id(raw_path)
+
+                        text = None
+                        if text_col and row.get(text_col):
+                            text = str(row[text_col]).strip()
+                        if not text:
+                            text = transcripts.get(ident) or transcripts.get(_norm_id(ident))
+                        if not text:
+                            continue
+
+                        yield {
+                            "id": ident or None,
+                            "audio": {"array": array, "sampling_rate": SAMPLING_RATE, "path": raw_path},
+                            "text": text,
+                            "type": subset,
+                            "duration": float(len(array)) / SAMPLING_RATE,
+                            "source": shard,
+                        }
+
+
 def anv_stream(split="train", subsets=("scripted", "unscripted"), token=None, shuffle=False, seed=42):
-    """Return a ``datasets.IterableDataset`` of Kikuyu examples at 16 kHz."""
-    import pyarrow.parquet as pq
+    """Return a ``datasets.IterableDataset``; see :func:`anv_examples`."""
     from datasets import IterableDataset
-    from huggingface_hub import HfFileSystem, hf_hub_download
 
-    def generate():
-        bad_audio = 0
-        fs = HfFileSystem(token=token)
-
-        for subset in subsets:
-            transcripts = {}
-            try:
-                csv_local = hf_hub_download(
-                    DATASET, "%s/%s/files/transcripts.csv" % (split, subset),
-                    repo_type="dataset", token=token,
-                )
-                transcripts = read_transcripts(csv_local, subset=subset)
-            except Exception as exc:
-                print("no transcripts.csv for %s/%s: %s" % (split, subset, exc))
-
-            root = "datasets/%s/%s/%s/audios" % (DATASET, split, subset)
-            shards = sorted(fs.glob(root + "/*.parquet"))
-            if not shards:
-                print("no audio shards at %s" % root)
-
-            for shard in shards:
-                with fs.open(shard, "rb") as handle:
-                    pf = pq.ParquetFile(handle)
-                    schema_names = list(pf.schema_arrow.names)
-                    audio_col = _pick(schema_names, AUDIO_COLUMNS)
-                    id_col = _pick(schema_names, ID_COLUMNS)
-                    text_col = _pick(schema_names, TEXT_COLUMNS)
-
-                    for batch in pf.iter_batches(batch_size=32):
-                        for row in batch.to_pylist():
-                            if audio_col is None:
-                                raise ValueError(
-                                    "no audio column in shard %s; observed: %s" % (shard, schema_names)
-                                )
-                            try:
-                                array, orig_sr, raw_path = _decode_audio(row[audio_col])
-                            except Exception as exc:
-                                # Some shards contain audio encoded in a codec
-                                # libsndfile cannot open. Skip them rather than
-                                # aborting a multi-hour training run.
-                                bad_audio += 1
-                                if bad_audio <= 10 or bad_audio % 100 == 0:
-                                    print("skipping undecodable audio (%d): %s" % (bad_audio, exc), flush=True)
-                                continue
-
-                            ident = _norm_id(row.get(id_col)) if id_col else ""
-                            if not ident and raw_path:
-                                ident = _norm_id(raw_path)
-
-                            text = None
-                            if text_col and row.get(text_col):
-                                text = str(row[text_col]).strip()
-                            if not text:
-                                text = transcripts.get(ident) or transcripts.get(_norm_id(ident))
-                            if not text:
-                                continue
-
-                            yield {
-                                "id": ident or None,
-                                "audio": {"array": array, "sampling_rate": SAMPLING_RATE, "path": raw_path},
-                                "text": text,
-                                "type": subset,
-                                "duration": float(len(array)) / SAMPLING_RATE,
-                                "source": shard,
-                            }
-
-    dataset = IterableDataset.from_generator(generate)
+    dataset = IterableDataset.from_generator(
+        anv_examples, gen_kwargs={"split": split, "subsets": list(subsets), "token": token}
+    )
     if shuffle:
         dataset = dataset.shuffle(buffer_size=2000, seed=seed)
     return dataset
